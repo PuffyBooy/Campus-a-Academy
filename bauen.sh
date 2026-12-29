@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut die ZIP-Dateien für Plugin und Theme nach dist/.
+# Baut dist/campus-a-academy.zip. Der Inhalt gehört direkt in den Ordner auf dem Webspace.
 # Aufruf: ./bauen.sh [--privat]
 set -euo pipefail
 
@@ -11,51 +11,49 @@ case "${1:-}" in
 esac
 
 wurzel="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-name=campus-a-academy
+ziel="$wurzel/dist/campus-a-academy.zip"
 command -v zip >/dev/null || { echo 'Das Programm zip fehlt.' >&2; exit 1; }
 
 arbeit="$(mktemp -d)"
 trap 'rm -rf "$arbeit"' EXIT
 mkdir -p "$wurzel/dist"
-fehler=0
+rm -f "$ziel"
 
-# baue <plugin|theme> <Titel> <Datei, die es geben muss>
-baue() {
-	local art="$1" titel="$2" pflicht="$3" quelle="$wurzel/$1/$name" ziel="$wurzel/dist/$name-$1.zip" bilder
-	rm -f "$ziel"
-	if [ ! -f "$quelle/$pflicht" ]; then
-		echo "Fehler: $art/$name/$pflicht fehlt, kein ZIP gebaut." >&2
-		fehler=1
-		return
-	fi
+fehlt=''
+for datei in .htaccess index.php app/academy.js app/academy.css app/seiten.css app/dienst-server.js \
+	kern/{start,db,schema,sitzung,zugang,stand,ki,trainer,datenschutz,rahmen,app,mail,verwaltung,installieren}.php \
+	kern/fremd/phpmailer/{PHPMailer,SMTP,Exception}.php; do
+	[ -f "$wurzel/website/$datei" ] || fehlt="$fehlt $datei"
+done
+[ -z "$fehlt" ] || { echo "Fehler: In website/ fehlt:$fehlt. Kein ZIP gebaut." >&2; exit 1; }
 
-	mkdir -p "$arbeit/$art"
-	cp -R "$quelle" "$arbeit/$art/$name"
-	bilder="$(find "$quelle" -type d -name privat -exec find {} -type f \; | wc -l | tr -d ' ')"
-	if [ "$privat" = 0 ]; then
-		find "$arbeit/$art/$name" -type d -name privat -prune -exec rm -rf {} +
-		[ "$bilder" = 0 ] || echo "Hinweis: $bilder private Dateien im $titel sind nicht im ZIP. Mit --privat kommen sie dazu."
-	elif [ "$bilder" != 0 ]; then
-		echo "Achtung: Das ZIP für das $titel enthält $bilder private Dateien. Gib es nicht öffentlich weiter."
-	else
-		echo "Hinweis: Im $titel gibt es keine privaten Dateien."
-	fi
+cp -R "$wurzel/website" "$arbeit/web"
+cd "$arbeit/web"
 
-	# Entwicklungsdateien entfernen
-	find "$arbeit/$art/$name" -mindepth 1 \( -name '.*' -o -name node_modules -o -name tests -o -name '*.log' -o -name '*.md' \
-		-o -name '*.map' -o -name '*~' -o -name '*.bak' -o -name '*.orig' -o -name package.json -o -name package-lock.json \
-		-o -name composer.json -o -name composer.lock \) -prune -exec rm -rf {} +
+# Zugangsdaten und Reste einer Installation dürfen nie hinein.
+rm -f config.php config-neu-*.php kern/INSTALLATIONSCODE.php
 
-	if command -v php >/dev/null; then
-		while IFS= read -r -d '' datei; do
-			php -l "$datei" >/dev/null || { echo "Fehler: Das $titel hat einen Syntaxfehler, kein ZIP gebaut." >&2; fehler=1; return; }
-		done < <(find "$arbeit/$art/$name" -name '*.php' -print0)
-	fi
+bilder=0
+[ ! -d app/img/privat ] || bilder="$(find app/img/privat -type f ! -name '.*' | wc -l | tr -d ' ')"
+if [ "$privat" = 0 ]; then
+	rm -rf app/img/privat
+	[ "$bilder" = 0 ] || echo "Hinweis: $bilder private Bilder sind nicht im ZIP. Mit --privat kommen sie dazu."
+elif [ "$bilder" != 0 ]; then
+	echo "Achtung: Das ZIP enthält $bilder private Bilder. Gib es nicht öffentlich weiter."
+else
+	echo 'Hinweis: Es gibt keine privaten Bilder.'
+fi
 
-	(cd "$arbeit/$art" && zip -q -r -X "$ziel" "$name")
-	echo "Fertig: dist/$name-$art.zip ($(du -h "$ziel" | cut -f1 | tr -d ' '))"
-}
+# Entwicklungsdateien entfernen
+find . -mindepth 1 \( \( -name '.*' ! -name .htaccess \) -o -name node_modules -o -name tests -o -name '*.log' -o -name '*.map' \
+	-o -name '*~' -o -name '*.bak' -o -name '*.orig' -o -name '*.sql' -o -name '*.zip' -o -name package.json -o -name package-lock.json \
+	-o -name composer.json -o -name composer.lock \) -prune -exec rm -rf {} +
 
-baue plugin Plugin "$name.php"
-baue theme Theme style.css
-exit "$fehler"
+if command -v php >/dev/null; then
+	while IFS= read -r -d '' datei; do
+		php -l "$datei" >/dev/null || { echo "Fehler: $datei hat einen Syntaxfehler. Kein ZIP gebaut." >&2; exit 1; }
+	done < <(find . -name '*.php' -print0)
+fi
+
+zip -q -r -X "$ziel" .
+echo "Fertig: dist/campus-a-academy.zip ($(du -h "$ziel" | cut -f1 | tr -d ' '))"

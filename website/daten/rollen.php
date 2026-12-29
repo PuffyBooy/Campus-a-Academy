@@ -1,10 +1,10 @@
 <?php
 /**
  * Rollen des Interview-Trainers. Alle Personen und Orte sind erfunden.
- * Nur am Server: wesen, geheim und off dürfen nie an den Browser gehen (siehe academy_rollen_oeffentlich()).
+ * Nur am Server: wesen, geheim und off dürfen nie an den Browser gehen.
  * off.nach: [Muster ohne Begrenzer, Antwort], Groß- und Kleinschreibung egal.
  */
-defined( 'ABSPATH' ) || defined( 'ACADEMY_DEMO_BAU' ) || exit;
+defined( 'ACADEMY' ) || exit;
 
 return array(
 	array(

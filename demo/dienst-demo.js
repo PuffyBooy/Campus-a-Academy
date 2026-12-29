@@ -1,8 +1,8 @@
 /* Dienst der Demo: erfüllt den Vertrag aus docs/ARCHITEKTUR.md ohne Server und ohne Netz. */
 (() => {
   const SCHLUESSEL = 'academy-demo';
-  const MAX_ZEICHEN = 2000;
-  const texte = window.ACADEMY_DEMO_TEXTE || {};
+  const MAX_ZEICHEN = 600;
+  const texte = window.ACADEMY_DEMO || {};
 
   const WARUM = {
     offen: 'Offene Frage, sie lädt zum Erzählen ein.',
@@ -77,8 +77,10 @@
     async frage({ rolle, chat } = {}) {
       const r = pruefeEingabe(rolle, chat);
       const letzte = chat.at(-1);
-      if (letzte?.v !== 'ich' || typeof letzte.x !== 'string' || !letzte.x.trim() || letzte.x.length > MAX_ZEICHEN) {
-        throw fehler('eingabe', 'Schreib zuerst eine Frage.');
+      if (letzte?.v !== 'ich' || typeof letzte.x !== 'string' || !letzte.x.trim()) throw fehler('eingabe', 'Schreib zuerst eine Frage.');
+      if (letzte.x.length > MAX_ZEICHEN) throw fehler('eingabe', `Eine Frage darf höchstens ${MAX_ZEICHEN} Zeichen lang sein.`);
+      if (meine(chat).length > (window.ACADEMY?.maxfragen ?? 8)) {
+        throw fehler('eingabe', 'Mehr Fragen sind nicht möglich. Lass dein Gespräch jetzt auswerten.');
       }
       const antwort = antwortAus(r, chat);
       await warte(500 + Math.min(900, antwort.length * 6));

@@ -1,20 +1,58 @@
 <?php
 /** Lernstand speichern und laden. Texte bleiben, wie sie sind. Die App maskiert sie bei der Ausgabe. */
 
-defined( 'ABSPATH' ) || exit;
+defined( 'ACADEMY' ) || exit;
 
-const ACADEMY_STAND_MAX = 200 * KB_IN_BYTES;
+const ACADEMY_STAND_MAX = 200 * 1024;
+
+academy_route( 'POST', '/api/stand', 'academy_api_stand', 'lernen' );
+
+/** Daten aus einer Anfrage der App. */
+function academy_api_daten(): array {
+	$roh   = (string) file_get_contents( 'php://input', false, null, 0, 2 * 1024 * 1024 );
+	$daten = json_decode( $roh, true, 32 );
+	if ( JSON_ERROR_UTF16 === json_last_error() ) {
+		// Schneidet ein Textfeld mitten durch ein Emoji, schickt der Browser eine halbe Angabe wie \ud83c.
+		$daten = json_decode(
+			(string) preg_replace_callback(
+				'/\\\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}|(u[dD][89a-fA-F][0-9a-fA-F]{2})|.)/s',
+				fn( $m ) => isset( $m[1] ) ? '\ufffd' : $m[0],
+				$roh
+			),
+			true,
+			32
+		);
+	}
+	if ( ! is_array( $daten ) ) {
+		academy_fehler_json( 'eingabe', 400, 'Die Anfrage kann nicht gelesen werden.' );
+	}
+	return $daten;
+}
+
+function academy_api_stand(): void {
+	$stand = academy_api_daten()['stand'] ?? null;
+	if ( strlen( json_encode( $stand, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ) > ACADEMY_STAND_MAX ) {
+		academy_fehler_json( 'eingabe', 400, 'Dein Lernstand ist zu groß zum Speichern. Kürze einen deiner Texte.' );
+	}
+	$neu = academy_stand_pruefen( $stand );
+	if ( null === $neu || ! academy_stand_speichern( (int) academy_ich()['id'], $neu ) ) {
+		academy_fehler_json( 'eingabe', 400, 'Dein Lernstand hat eine unbekannte Form.' );
+	}
+	academy_json( array( 'ok' => true ) );
+}
 
 /**
  * Lernstand für die App oder null, wenn noch nichts gespeichert ist.
  * ok, txt und sch.x sind Objekte, sonst würde aus {"0":1} in JSON eine Liste.
  */
-function academy_stand( int $user_id ): ?array {
-	$stand = $user_id ? get_user_meta( $user_id, 'academy_stand', true ) : null;
+function academy_stand( int $konto_id ): ?array {
+	$q = academy_db()->prepare( 'SELECT stand FROM ' . academy_t( 'staende' ) . ' WHERE konto_id = ?' );
+	$q->execute( array( $konto_id ) );
+	$stand = json_decode( (string) $q->fetchColumn(), true );
 	if ( ! is_array( $stand ) || ! $stand ) {
 		return null;
 	}
-	$stand += academy_stand_leer();
+	$stand            += academy_stand_leer();
 	$stand['ok']       = (object) $stand['ok'];
 	$stand['txt']      = (object) $stand['txt'];
 	$stand['sch']['x'] = (object) $stand['sch']['x'];
@@ -29,11 +67,6 @@ function academy_stand_leer(): array {
 		'fall' => array( 'u' => '', 'ti' => '', 'x' => '' ),
 		'tr'   => null,
 	);
-}
-
-/** Entfernt nur, was in keinem Text etwas verloren hat: kaputtes UTF-8 und Steuerzeichen. */
-function academy_text( string $text ): string {
-	return (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', mb_scrub( $text, 'UTF-8' ) );
 }
 
 /** Prüft eine Zuordnung kurzer Schlüssel zu Werten. */
@@ -123,67 +156,25 @@ function academy_stand_pruefen( $stand ): ?array {
 }
 
 /** Speichert und vereint dabei ok mit dem, was schon da ist. $neu kommt aus academy_stand_pruefen(). */
-function academy_stand_speichern( int $user_id, array $neu ): bool {
-	for ( $versuch = 0; $versuch < 8; $versuch++ ) {
-		wp_cache_delete( $user_id, 'user_meta' );
-		$alt = get_user_meta( $user_id, 'academy_stand', true );
-		if ( ! is_array( $alt ) || ! $alt ) {
-			if ( add_user_meta( $user_id, 'academy_stand', wp_slash( $neu + academy_stand_leer() ), true ) ) {
-				return true;
+function academy_stand_speichern( int $konto_id, array $neu ): bool {
+	return academy_transaktion(
+		function ( PDO $db ) use ( $konto_id, $neu ) {
+			$t = academy_t( 'staende' );
+			// Die Zeile muss da sein, damit FOR UPDATE auch zwei erste Speicherungen hintereinander reiht.
+			$db->prepare( "INSERT INTO $t (konto_id, stand, geaendert) VALUES (?, '{}', ?) ON DUPLICATE KEY UPDATE konto_id = VALUES(konto_id)" )->execute( array( $konto_id, academy_jetzt() ) );
+			$q = $db->prepare( "SELECT stand FROM $t WHERE konto_id = ? FOR UPDATE" );
+			$q->execute( array( $konto_id ) );
+			$alt        = json_decode( (string) $q->fetchColumn(), true ) ?: array();
+			$ganz       = $neu + $alt + academy_stand_leer();
+			$ganz['ok'] = ( $neu['ok'] ?? array() ) + ( $alt['ok'] ?? array() );
+			// Sonst wächst der Eintrag mit immer neuen Schlüsseln ohne Ende.
+			if ( count( $ganz['ok'] ) > 300 ) {
+				return false;
 			}
-			// Ein leerer oder kaputter Eintrag blockiert das Anlegen.
-			if ( metadata_exists( 'user', $user_id, 'academy_stand' ) ) {
-				$alt = get_user_meta( $user_id, 'academy_stand', true );
-				if ( ! is_array( $alt ) || ! $alt ) {
-					delete_user_meta( $user_id, 'academy_stand' );
-				}
-			}
-			continue;
-		}
-		$ganz       = $neu + $alt + academy_stand_leer();
-		$ganz['ok'] = ( $neu['ok'] ?? array() ) + ( is_array( $alt['ok'] ?? null ) ? $alt['ok'] : array() );
-		// Sonst wächst der Eintrag mit immer neuen Schlüsseln ohne Ende.
-		if ( count( $ganz['ok'] ) > 300 ) {
-			return false;
-		}
-		ksort( $ganz['ok'] );
-		ksort( $ganz );
-		if ( maybe_serialize( $ganz ) === maybe_serialize( $alt ) ) {
+			ksort( $ganz['ok'] );
+			$db->prepare( "UPDATE $t SET stand = ?, geaendert = ? WHERE konto_id = ?" )
+				->execute( array( json_encode( $ganz, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION ), academy_jetzt(), $konto_id ) );
 			return true;
 		}
-		// Schreibt nur, wenn inzwischen kein anderer Tab gespeichert hat. Sonst neu lesen und vereinen.
-		if ( update_user_meta( $user_id, 'academy_stand', wp_slash( $ganz ), $alt ) ) {
-			return true;
-		}
-		usleep( wp_rand( 5000, 40000 ) );
-	}
-	return false;
+	);
 }
-
-add_action(
-	'rest_api_init',
-	function () {
-		register_rest_route(
-			'academy/v1',
-			'/stand',
-			array(
-				'methods'             => 'POST',
-				'permission_callback' => 'academy_rest_erlaubt',
-				'callback'            => function ( WP_REST_Request $anfrage ) {
-					$stand = $anfrage->get_param( 'stand' );
-					if ( strlen( (string) wp_json_encode( $stand, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ) > ACADEMY_STAND_MAX ) {
-						return academy_eingabe( 'Dein Lernstand ist zu groß zum Speichern. Kürze einen deiner Texte.' );
-					}
-					$neu = academy_stand_pruefen( $stand );
-					if ( null === $neu ) {
-						return academy_eingabe( 'Dein Lernstand hat eine unbekannte Form.' );
-					}
-					if ( ! academy_stand_speichern( get_current_user_id(), $neu ) ) {
-						return new WP_Error( 'academy_speichern', 'Dein Lernstand konnte nicht gespeichert werden.', array( 'status' => 500 ) );
-					}
-					return array( 'ok' => true );
-				},
-			)
-		);
-	}
-);

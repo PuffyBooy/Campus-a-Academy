@@ -2,34 +2,64 @@ name: Prüfen
 
 on:
   push:
-    branches: ['**']
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pruefen-${{ github.ref }}
+  group: pruefen-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  pruefen:
+  code:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: PHP prüfen
-        run: find . -name '*.php' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l
+      - name: PHP prüfen, auch mit der ältesten unterstützten Version
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          docker run --rm -v "$PWD:/code:ro" -w /code php:8.1-cli sh -c "find . -name '*.php' -print0 | xargs -0 -n1 php -l"
       - name: JavaScript prüfen
-        run: find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
-      - name: ZIPs bauen
+        run: find . -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: ZIP bauen
         run: bash ./bauen.sh
       - uses: actions/upload-artifact@v7
         with:
           name: campus-a-academy
-          path: dist/*.zip
+          path: dist/campus-a-academy.zip
           if-no-files-found: error
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: academy_test
+          MARIADB_USER: academy_test
+          MARIADB_PASSWORD: academy_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Server testen
+        run: php tests/server.php
+      - name: Installation, Mail und Verwaltung testen
+        if: ${{ !cancelled() }}
+        run: php tests/verwaltung.php
 
   demo:
     runs-on: ubuntu-latest
@@ -38,11 +68,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Demo bauen
-        run: php demo/bauen.php
       - name: Playwright einrichten
         run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
-      - name: Demo testen
+      - name: Demo bauen und testen
         run: node tests/demo.js

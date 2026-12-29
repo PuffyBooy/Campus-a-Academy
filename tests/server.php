@@ -1,119 +1,113 @@
 <?php
 /**
- * Tests der Serverseite: wp eval-file tests/server.php
- *
- * Braucht ein WordPress mit aktivem Plugin, am besten ein eigenes nur für Tests. Legt Konten academytest_* an
- * und räumt sie wieder weg. Startet auf 127.0.0.1 kurz einen Webserver und eine Attrappe der KI.
- * Die echte KI wird nie angerufen.
+ * Tests der Serverseite: php tests/server.php
+ * Was sie brauchen, steht in tests/README.md. Mit ACADEMY_TEST_ALLES=1 erscheinen auch die bestandenen.
  */
 
-defined( 'ABSPATH' ) || exit( 1 );
+if ( 'cli' !== PHP_SAPI ) {
+	exit;
+}
+error_reporting( E_ALL );
+const PASSWORT = 'probe-Passwort-1';
+require __DIR__ . '/server/hilfen.php';
 
-global $wpdb;
-$GLOBALS['academy_test'] = array( 'gut' => 0, 'schlecht' => 0, 'prozesse' => array(), 'ordner' => '' );
-
-function pruefe( string $name, $ist, $soll = true ): void {
-	$ok = $ist === $soll;
-	++$GLOBALS['academy_test'][ $ok ? 'gut' : 'schlecht' ];
-	echo ( $ok ? 'ok      ' : 'FEHLER  ' ) . $name . "\n";
-	if ( ! $ok ) {
-		echo '        soll ' . wp_json_encode( $soll, JSON_UNESCAPED_UNICODE ) . "\n        ist  " . mb_substr( (string) wp_json_encode( $ist, JSON_UNESCAPED_UNICODE ), 0, 600 ) . "\n";
+$ordner = sys_get_temp_dir() . '/academy-test-' . bin2hex( random_bytes( 5 ) );
+$web    = "$ordner/web";
+$log    = "$ordner/php.log";
+register_shutdown_function(
+	function () use ( $ordner ) {
+		foreach ( $GLOBALS['test']['prozesse'] as $p ) {
+			proc_terminate( $p );
+			proc_close( $p );
+		}
+		if ( function_exists( 'academy_db' ) ) {
+			$db = academy_db();
+			$db->exec( 'SET FOREIGN_KEY_CHECKS = 0' );
+			foreach ( $db->query( "SHOW TABLES LIKE '" . str_replace( '_', '\_', trim( academy_t( '' ), '`' ) ) . "%'" )->fetchAll( PDO::FETCH_COLUMN ) as $t ) {
+				$db->exec( "DROP TABLE `$t`" );
+			}
+		}
+		loesche( $ordner );
 	}
-}
-
-function code( $wert ) {
-	return is_wp_error( $wert ) ? $wert->get_error_code() : 'kein Fehler';
-}
-
-/** Ruft eine Adresse der Academy ohne HTTP auf. */
-function rufe( string $weg, array $daten ): array {
-	$anfrage = new WP_REST_Request( 'POST', '/academy/v1' . $weg );
-	$anfrage->set_header( 'content-type', 'application/json' );
-	$anfrage->set_body( wp_json_encode( $daten ) );
-	$antwort = rest_do_request( $anfrage );
-	return array( $antwort->get_status(), json_decode( wp_json_encode( $antwort->get_data() ), true ) );
-}
-
-function konto( string $name, string $rolle ): int {
-	$alt = get_user_by( 'login', 'academytest_' . $name );
-	if ( $alt ) {
-		wp_delete_user( $alt->ID );
-	}
-	$id = wp_insert_user( array( 'user_login' => 'academytest_' . $name, 'user_pass' => 'probe-Passwort-1', 'user_email' => "academytest_$name@example.test", 'role' => $rolle ) );
-	if ( is_wp_error( $id ) ) {
-		throw new RuntimeException( $id->get_error_message() );
-	}
-	return $id;
-}
-
-function zaehler( int $user_id ): int {
-	global $wpdb;
-	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT anzahl FROM ' . academy_tabelle() . ' WHERE tag = %s AND user_id = %d', wp_date( 'Y-m-d' ), $user_id ) ); // phpcs:ignore WordPress.DB
-}
-
-function zaehler_leeren(): void {
-	global $wpdb;
-	$wpdb->delete( academy_tabelle(), array( 'tag' => wp_date( 'Y-m-d' ) ) );
-}
-
-function einstellen( array $werte ): void {
-	update_option( ACADEMY_OPTION, $werte );
-}
-
-require_once ABSPATH . 'wp-admin/includes/user.php';
-require_once ABSPATH . 'wp-admin/includes/template.php';
-
-$academy_vorher = array(
-	'optionen' => array_map( 'get_option', array( ACADEMY_OPTION => ACADEMY_OPTION, 'users_can_register' => 'users_can_register', 'default_role' => 'default_role' ) ),
-	'zaehler'  => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . academy_tabelle() . ' WHERE tag = %s', wp_date( 'Y-m-d' ) ), ARRAY_A ),
 );
 
 try {
-	academy_rollen_anlegen();
-	academy_tabelle_anlegen();
-	zaehler_leeren();
-	delete_option( ACADEMY_OPTION );
-	$anna = konto( 'anna', 'academy_lernende' );
-	$bert = konto( 'bert', 'academy_lernende' );
-	$rita = konto( 'rita', 'academy_redaktion' );
-	$fred = konto( 'fred', 'subscriber' );
-
-	require __DIR__ . '/server/einheit.php';
-	if ( function_exists( 'proc_open' ) && function_exists( 'curl_multi_init' ) ) {
-		require __DIR__ . '/server/http.php';
-	} else {
-		echo "HINWEIS Ohne proc_open und curl laufen die HTTP-Tests nicht.\n";
-	}
-} catch ( Throwable $e ) {
-	pruefe( 'Abbruch: ' . $e->getMessage() . ' in ' . basename( $e->getFile() ) . ':' . $e->getLine(), false );
-} finally {
-	foreach ( $GLOBALS['academy_test']['prozesse'] as $p ) {
-		proc_terminate( $p );
-		proc_close( $p );
-	}
-	foreach ( glob( $GLOBALS['academy_test']['ordner'] . '/*' ) ?: array() as $datei ) {
-		if ( '' !== $GLOBALS['academy_test']['ordner'] ) {
-			unlink( $datei );
+	kopiere( dirname( __DIR__ ) . '/website', $web );
+	@unlink( "$web/config.php" );
+	// Mails landen in einer Datei statt im Netz.
+	file_put_contents( "$web/kern/mail.php", '<?php defined( "ACADEMY" ) || exit; function academy_mail( $an, $betreff, $ueberschrift, array $absaetze, $knopf_text = "", $knopf_url = "" ): bool { usleep( 300000 ); file_put_contents( ' . var_export( "$ordner/mails.txt", true ) . ', json_encode( compact( "an", "betreff", "absaetze", "knopf_url" ) ) . "\n", FILE_APPEND | LOCK_EX ); return true; }' );
+	foreach ( array(
+		'rahmen'       => 'function academy_seite( $titel, $html, $opt = array() ) { http_response_code( $opt["status"] ?? 200 ); $m = ""; foreach ( academy_meldungen() as $x ) $m .= "<p class=\"meldung $x[art]\">" . e( $x["text"] ) . "</p>"; echo "<!doctype html><title>", e( $titel ), "</title>", $m, $html; }',
+		'app'          => 'academy_route( "GET", "/", function () { academy_seite( "Start", "<h1>Start</h1><script nonce=\"" . academy_nonce() . "\"></script>" ); } );',
+		'verwaltung'   => '',
+		'installieren' => 'academy_route( "GET", "/installieren", function () { echo "INSTALLATION ", academy_token(); }, "offen" ); academy_route( "POST", "/installieren", function () { academy_meldung( "geschafft" ); academy_weiter( "/installieren" ); }, "offen" );',
+	) as $teil => $code ) {
+		if ( ! is_file( "$web/kern/$teil.php" ) ) {
+			echo "HINWEIS kern/$teil.php fehlt noch und wird durch einen Platzhalter ersetzt.\n";
+			file_put_contents( "$web/kern/$teil.php", '<?php defined( "ACADEMY" ) || exit; ' . $code );
 		}
 	}
-	foreach ( get_users( array( 'search' => 'academytest_*', 'search_columns' => array( 'user_login' ), 'fields' => 'ID' ) ) as $id ) {
-		wp_delete_user( (int) $id );
+	// Eine Adresse nur für Tests, die alle Rechte und eine Panne zeigt.
+	file_put_contents( "$web/kern/app.php", '
+academy_route( "GET", "/test/verwalten", function () { academy_json( academy_ich() ); }, "verwalten" );
+academy_route( "GET", "/test/leiten", function () { academy_json( academy_ki_testen() ); }, "leiten" );
+academy_route( "GET", "/test/panne", function () { echo "halbe Seite"; throw new RuntimeException( "Geheime Einzelheit" ); }, "offen" );
+academy_route( "POST", "/api/panne", function () { academy_db()->query( "SELECT * FROM gibtsnicht" ); }, "lernen" );
+academy_route( "GET", "/test/weiter", function () { academy_weiter( $_GET["z"] ?? "" ); }, "offen" );
+', FILE_APPEND );
+
+	$ki_port = freier_port();
+	$port    = freier_port();
+	$basis   = "http://127.0.0.1:$port";
+	$config  = array(
+		'db'            => array(
+			'host'    => getenv( 'ACADEMY_TEST_DB_HOST' ) ?: '127.0.0.1',
+			'name'    => getenv( 'ACADEMY_TEST_DB_NAME' ) ?: 'academy_test',
+			'user'    => getenv( 'ACADEMY_TEST_DB_USER' ) ?: 'academy_test',
+			'pass'    => getenv( 'ACADEMY_TEST_DB_PASS' ) ?: 'academy_test',
+			'praefix' => 't' . bin2hex( random_bytes( 4 ) ) . '_',
+		),
+		'adresse'       => $basis,
+		'geheim'        => bin2hex( random_bytes( 32 ) ),
+		'ki_schluessel' => 'test-schluessel-geheim',
+		'ki_url'        => "http://127.0.0.1:$ki_port/v1/messages",
+	);
+	$umgebung = fn( array $anders = array() ) => array( 'TEST_CONFIG' => json_encode( array_replace_recursive( $config, $anders ) ) );
+	$roh      = '<?php return json_decode( getenv( "TEST_CONFIG" ), true );';
+
+	require __DIR__ . '/server/installation.php';
+
+	file_put_contents( "$web/config.php", $roh );
+	putenv( 'TEST_CONFIG=' . $umgebung()['TEST_CONFIG'] );
+	define( 'ACADEMY', 'test' );
+	require "$web/kern/start.php";
+	academy_schema_anlegen();
+	academy_schema_anlegen();
+	pruefe( 'Tabellen lassen sich zweimal anlegen', academy_option( 'schema' ), ACADEMY_SCHEMA );
+	pruefe( 'Alle Tabellen verwenden InnoDB', academy_db()->query( "SELECT DISTINCT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE '{$config['db']['praefix']}%'" )->fetchAll( PDO::FETCH_COLUMN ), array( 'InnoDB' ) );
+
+	$fall = "$ordner/fall.txt";
+	$anf  = "$ordner/anfragen.txt";
+	file_put_contents( $fall, 'gut' );
+	file_put_contents( $anf, '' );
+	starte( $ki_port, $ordner, __DIR__ . '/server/ki-attrappe.php', array( 'ATTRAPPE_FALL' => $fall, 'ATTRAPPE_LOG' => $anf ), "$ordner/ki.log" );
+	starte( $port, $web, __DIR__ . '/server/router.php', $umgebung(), $log );
+
+	$konten = array();
+	foreach ( array( 'anna' => 'lernende', 'bert' => 'lernende', 'rita' => 'redaktion', 'lea' => 'leitung' ) as $name => $rolle ) {
+		$konten[ $name ] = academy_konto_anlegen( ucfirst( $name ), "$name@example.test", $rolle, PASSWORT );
 	}
-	foreach ( get_posts( array( 'post_type' => 'any', 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_academy_test' ) ) as $p ) {
-		wp_delete_post( $p->ID, true );
-	}
-	zaehler_leeren();
-	foreach ( $academy_vorher['zaehler'] as $z ) {
-		$wpdb->insert( academy_tabelle(), $z );
-	}
-	delete_option( ACADEMY_OPTION );
-	if ( $academy_vorher['optionen'][ ACADEMY_OPTION ] ) {
-		update_option( ACADEMY_OPTION, $academy_vorher['optionen'][ ACADEMY_OPTION ] );
-	}
-	delete_transient( 'academy_ki_fehler' );
-	update_option( 'users_can_register', $academy_vorher['optionen']['users_can_register'] );
-	update_option( 'default_role', $academy_vorher['optionen']['default_role'] );
+
+	require __DIR__ . '/server/konten.php';
+	require __DIR__ . '/server/lernen.php';
+
+	$pannen = preg_grep( '/PHP (Warning|Notice|Deprecated|Fatal|Parse)|Academy: /', file( $log ) );
+	$pannen = array_filter( $pannen, fn( $z ) => ! str_contains( $z, 'Geheime Einzelheit' ) && ! str_contains( $z, 'Es fehlt die Datei kern/stand.php' ) && ! str_contains( $z, 'Datenbankfehler 42S02 1146' ) );
+	pruefe( 'Keine Warnungen im Protokoll', array_values( $pannen ), array() );
+	pruefe( 'Protokoll ohne Schlüssel und Texte', (bool) preg_match( '/test-schluessel|Oma|probe-Passwort/', file_get_contents( $log ) ), false );
+} catch ( Throwable $f ) {
+	pruefe( "Abbruch: $f", false );
 }
 
-printf( "\n%d bestanden, %d fehlgeschlagen\n", $GLOBALS['academy_test']['gut'], $GLOBALS['academy_test']['schlecht'] );
-exit( $GLOBALS['academy_test']['schlecht'] ? 1 : 0 );
+printf( "%d bestanden, %d fehlgeschlagen\n", $GLOBALS['test']['gut'], $GLOBALS['test']['schlecht'] );
+exit( $GLOBALS['test']['schlecht'] ? 1 : 0 );

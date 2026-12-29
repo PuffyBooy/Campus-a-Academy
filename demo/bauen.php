@@ -2,16 +2,15 @@
 /**
  * Baut die Demo ohne Server nach _site/.
  * Aufruf: php demo/bauen.php
+ * DEMO_PFAD ist der Ordner der Demo in der Adresse, Vorgabe /Campus-a-Academy. Nur 404.html braucht ihn.
  */
 if ( PHP_SAPI !== 'cli' ) {
 	exit;
 }
 
-define( 'ACADEMY_DEMO_BAU', true );
-define( 'ABSPATH', __DIR__ . '/' ); // Öffnet inc/daten.php, damit die Liste der öffentlichen Felder nur dort steht.
-define( 'ACADEMY_WURZEL', dirname( __DIR__ ) . '/' );
-define( 'ACADEMY_PFAD', ACADEMY_WURZEL . 'plugin/campus-a-academy/' );
-define( 'ACADEMY_ZIEL', ACADEMY_WURZEL . '_site/' );
+define( 'ACADEMY', 'demo' ); // Öffnet die Dateien in website/daten/.
+define( 'WURZEL', dirname( __DIR__ ) . '/' );
+define( 'ZIEL', WURZEL . '_site/' );
 
 set_error_handler(
 	static function ( int $art, string $text, string $datei, int $zeile ): never {
@@ -19,12 +18,7 @@ set_error_handler(
 	}
 );
 
-require ACADEMY_PFAD . 'inc/daten.php';
-
 function leeren( string $ordner ): void {
-	if ( ! is_dir( $ordner ) ) {
-		return;
-	}
 	$dateien = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $ordner, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST );
 	foreach ( $dateien as $d ) {
 		$d->isDir() && ! $d->isLink() ? rmdir( $d->getPathname() ) : unlink( $d->getPathname() );
@@ -32,74 +26,73 @@ function leeren( string $ordner ): void {
 }
 
 function kopieren( string $von, string $nach ): void {
-	if ( ! is_dir( dirname( ACADEMY_ZIEL . $nach ) ) ) {
-		mkdir( dirname( ACADEMY_ZIEL . $nach ), 0755, true );
-	}
-	copy( ACADEMY_WURZEL . $von, ACADEMY_ZIEL . $nach );
+	is_dir( dirname( ZIEL . $nach ) ) || mkdir( dirname( ZIEL . $nach ), 0755, true );
+	copy( $von, ZIEL . $nach );
 }
 
-/** Kopiert die App. Private Bilder, versteckte Dateien und der WordPress-Dienst bleiben draußen. */
+/** Kopiert die App. Private Bilder, versteckte Dateien und der Dienst für den Server bleiben draußen. */
 function app_kopieren(): void {
-	$erlaubt = array( 'js', 'css', 'svg', 'png', 'jpg', 'jpeg', 'webp' );
-	$ordner  = new RecursiveCallbackFilterIterator(
-		new RecursiveDirectoryIterator( ACADEMY_PFAD . 'app', FilesystemIterator::SKIP_DOTS ),
-		static fn( SplFileInfo $d ) => ! $d->isLink() && 'privat' !== $d->getFilename() && 'dienst-wp.js' !== $d->getFilename()
+	$app     = WURZEL . 'website/app/';
+	$erlaubt = array( 'js', 'css', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'ttf', 'woff2', 'txt' );
+	$dateien = new RecursiveCallbackFilterIterator(
+		new RecursiveDirectoryIterator( $app, FilesystemIterator::SKIP_DOTS ),
+		static fn( SplFileInfo $d ) => ! $d->isLink() && ! in_array( $d->getFilename(), array( 'privat', 'dienst-server.js' ), true )
 			&& '.' !== $d->getFilename()[0] && ( $d->isDir() || in_array( strtolower( $d->getExtension() ), $erlaubt, true ) )
 	);
-	foreach ( new RecursiveIteratorIterator( $ordner ) as $d ) {
-		$pfad = substr( $d->getPathname(), strlen( ACADEMY_WURZEL ) );
-		kopieren( $pfad, 'app/' . substr( $d->getPathname(), strlen( ACADEMY_PFAD . 'app/' ) ) );
+	foreach ( new RecursiveIteratorIterator( $dateien ) as $d ) {
+		kopieren( $d->getPathname(), 'app/' . substr( $d->getPathname(), strlen( $app ) ) );
 	}
 }
 
-/** JSON, das in einem script-Element nicht ausbrechen kann. */
+function e( string $text ): string {
+	return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+}
+
+/** JSON, das aus einem script-Element nicht ausbrechen kann. */
 function json( mixed $wert ): string {
 	return json_encode( $wert, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR );
 }
 
 /** Adresse mit Prüfsumme, damit der Browser nach einem Update nichts Altes zeigt. */
 function adresse( string $pfad ): string {
-	return $pfad . '?v=' . hash_file( 'crc32b', ACADEMY_ZIEL . $pfad );
+	return $pfad . '?v=' . hash_file( 'crc32b', ZIEL . $pfad );
 }
 
-is_dir( ACADEMY_ZIEL ) || mkdir( ACADEMY_ZIEL, 0755, true );
-leeren( ACADEMY_ZIEL );
-
+is_dir( ZIEL ) || mkdir( ZIEL, 0755, true );
+leeren( ZIEL );
 app_kopieren();
-kopieren( 'demo/dienst-demo.js', 'dienst-demo.js' );
-kopieren( 'demo/demo.css', 'demo.css' );
-kopieren( 'theme/campus-a-academy/style.css', 'theme/style.css' );
-kopieren( 'theme/campus-a-academy/assets/lusitana-700.ttf', 'theme/assets/lusitana-700.ttf' );
+kopieren( __DIR__ . '/dienst-demo.js', 'dienst-demo.js' );
+kopieren( __DIR__ . '/demo.css', 'demo.css' );
 
-$academy = array(
+$rollen      = require WURZEL . 'website/daten/rollen.php';
+$oeffentlich = array_flip( array( 'id', 'name', 'amt', 'art', 'stufe', 'ini', 'lage', 'akte', 'ziel', 'start' ) );
+$academy     = array(
 	'modus'     => 'demo',
 	'basis'     => 'app/',
 	'bilder'    => false,
 	'maxfragen' => 8,
-	'rollen'    => academy_rollen_oeffentlich(),
-	'aufgaben'  => academy_aufgaben(),
-	'stand'     => null,
+	'rollen'    => array_map( static fn( $r ) => array_intersect_key( $r, $oeffentlich ), $rollen ),
+	'aufgaben'  => require WURZEL . 'website/daten/aufgaben.php',
+	'stand'     => null, // dienst-demo.js setzt hier den Stand aus dem Browser ein.
 	'ki'        => false,
-	'rest'      => '',
-	'nonce'     => '',
-	'nutzer'    => array( 'name' => '' ),
+	'api'       => '',
+	'token'     => '',
+	'nutzer'    => null,
 );
-$texte   = array();
-foreach ( academy_rollen() as $r ) {
-	$texte[ $r['id'] ] = array(
-		'geheim' => $r['geheim'],
-		'off'    => $r['off'],
-	);
+// Nur für dienst-demo.js. In der App selbst dürfen Geheimnisse nicht stehen.
+$texte = array();
+foreach ( $rollen as $r ) {
+	$texte[ $r['id'] ] = array( 'geheim' => $r['geheim'], 'off' => $r['off'] );
 }
 
-$skripte = array( 'app/kurse.js', 'app/faelle.js', 'app/regeln.js', 'dienst-demo.js', 'app/academy.js' );
+$pfad = rtrim( false === getenv( 'DEMO_PFAD' ) ? '/Campus-a-Academy' : getenv( 'DEMO_PFAD' ), '/' ) . '/';
 
 foreach ( array( 'index', '404' ) as $seite ) {
 	ob_start();
 	require __DIR__ . "/$seite.php";
-	file_put_contents( ACADEMY_ZIEL . "$seite.html", ob_get_clean() );
+	file_put_contents( ZIEL . "$seite.html", ob_get_clean() );
 }
-file_put_contents( ACADEMY_ZIEL . 'robots.txt', "User-agent: *\nDisallow: /\n" );
-file_put_contents( ACADEMY_ZIEL . '.nojekyll', '' );
+file_put_contents( ZIEL . 'robots.txt', "User-agent: *\nDisallow: /\n" );
+file_put_contents( ZIEL . '.nojekyll', '' );
 
 echo "Demo gebaut: _site/\n";

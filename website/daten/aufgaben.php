@@ -1,6 +1,6 @@
 <?php
 /** Aufgaben des Schreibtrainers. akte null bedeutet: das Protokoll aus dem Interview-Trainer. */
-defined( 'ABSPATH' ) || defined( 'ACADEMY_DEMO_BAU' ) || exit;
+defined( 'ACADEMY' ) || exit;
 
 return array(
 	array(

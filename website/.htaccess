@@ -1,0 +1,35 @@
+# Alles geht an index.php. Direkt erreichbar sind nur die Dateien der Lern-App.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Für Zertifikate von Let's Encrypt
+RewriteRule ^\.well-known/ - [L]
+
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^app/.+\.(css|js|json|svg|png|jpe?g|webp|avif|gif|ico|ttf|woff2?|mp3|mp4|vtt)$ - [L,NC]
+
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^ index.php [L]
+</IfModule>
+
+# Zweites Schloss, falls die Regeln oben nicht greifen
+<Files "config.php">
+	Require all denied
+</Files>
+<FilesMatch "^\.|\.(sql|md|sh|log|bak|zip)$">
+	Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+	<FilesMatch "\.(css|js|json|svg|png|jpe?g|webp|avif|gif|ico|ttf|woff2?)$">
+		Header set X-Content-Type-Options "nosniff"
+		Header set Cache-Control "public, max-age=604800"
+	</FilesMatch>
+	# Nach dem Hochladen einer neuen Version soll niemand mit alten Dateien weiterarbeiten.
+	<FilesMatch "\.(css|js|json)$">
+		Header set Cache-Control "no-cache"
+	</FilesMatch>
+	<FilesMatch "\.svg$">
+		Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
+	</FilesMatch>
+</IfModule>
