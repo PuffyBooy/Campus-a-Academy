@@ -1,0 +1,5 @@
+privat/
+_site/
+dist/
+*.log
+node_modules/

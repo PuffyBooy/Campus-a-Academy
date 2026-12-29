@@ -1,0 +1,48 @@
+name: Prüfen
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: PHP prüfen
+        run: find . -name '*.php' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l
+      - name: JavaScript prüfen
+        run: find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
+      - name: ZIPs bauen
+        run: bash ./bauen.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: campus-a-academy
+          path: dist/*.zip
+          if-no-files-found: error
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Demo bauen
+        run: php demo/bauen.php
+      - name: Playwright einrichten
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Demo testen
+        run: node tests/demo.js
