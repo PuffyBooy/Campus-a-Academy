@@ -4,7 +4,7 @@ Lernplattform für Journalismus: Kurse mit Videos und Übungen, ein eigener Fall
 
 Privater Entwurf, kein offizielles Angebot von campus a. Interviewrollen und Fälle sind erfunden.
 
-- **Demo ohne Anmeldung:** <https://puffybooy.github.io/campus-a-academy/>
+- **Demo ohne Anmeldung:** <https://puffybooy.github.io/Campus-a-Academy/>
 - **Installation:** [docs/INSTALLATION.md](docs/INSTALLATION.md)
 - **Aufbau:** [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md)
 - **Tests:** [tests/README.md](tests/README.md)
