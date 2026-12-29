@@ -59,7 +59,7 @@ Vor den Skripten steht `window.ACADEMY`:
 ```js
 { modus: 'server' | 'demo', basis: '…/app/', bilder: true|false, maxfragen: 8,
   rollen: [...nur id, name, amt, art, stufe, ini, lage, akte, ziel, start], aufgaben: [...],
-  stand: {...}|null, ki: true|false, api: '…/api/', token: '…', nutzer: { name: '…' }|null }
+  stand: {...}|null, ki: true|false, api: '…/api/', token: '…', nutzer: { id: 1, name: '…' }|null, anmelden: 'Adresse'|null }
 ```
 
 `app/dienst-server.js` und `demo/dienst-demo.js` stellen beide `window.AcademyDienst` bereit. Alle Funktionen geben ein Promise zurück und werfen bei Fehlern ein `Error` mit `code` (`limit`, `ki_aus`, `eingabe`, `anmeldung`, `netz`):
@@ -77,4 +77,4 @@ Fehlerantwort: `{fehler:{code:'limit', text:'…'}}` mit Status 429 (`limit`), 5
 
 Fällt die KI aus, ist sie nicht eingerichtet oder ist das Tageslimit erreicht, antworten `frage` und `auswertung` aus festen Texten (`quelle:'text'`, `einfach:true`). Ein Thema aus `off.nach` gilt als verbraucht, wenn seine Antwort schon im Chat steht. `schreiben` meldet `ki_aus` oder `limit`.
 
-`stand` hat die Form `{ok:{lektion:1}, txt:{}, sch:{id,x:{}}, fall:{u,ti,x}, tr:null|{id,st,plan,chat,aus,entwurf}}`. Ohne Anmeldung (offene Seite) speichert die App im Browser. Die KI gibt es nur mit Anmeldung.
+`stand` hat die Form `{ok:{lektion:1}, txt:{}, sch:{id,x:{}}, fall:{u,ti,x}, tr:null|{id,st,plan,chat,aus,entwurf}}`. Die App schickt nur geänderte Teile. Der Server vereint `ok`, `txt` und `sch.x` je Schlüssel, `fall` und `tr` ersetzt er. Ohne Anmeldung (offene Seite) speichert die App im Browser. Die KI gibt es nur mit Anmeldung.

@@ -3,3 +3,6 @@ _site/
 dist/
 *.log
 node_modules/
+# Zugangsdaten einer lokalen Installation
+/website/config*.php
+/website/kern/INSTALLATIONSCODE.php

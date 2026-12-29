@@ -63,9 +63,10 @@ function academy_anmelden_seite( string $email = '', int $status = 200 ): void {
 function academy_anmelden_absenden(): void {
 	$email = academy_email( academy_feld( 'email' ) );
 	$ip    = academy_ip();
-	$frei  = academy_bremse( 'login-ip', $ip, 100, ACADEMY_FENSTER );
-	$frei  = academy_bremse( 'login-konto', $email, 40, ACADEMY_FENSTER ) && $frei;
-	$frei  = academy_bremse( 'login-paar', "$email|$ip", 10, ACADEMY_FENSTER ) && $frei;
+	// Das Konto zählt zuletzt und nur bei erlaubten Versuchen. Sonst könnte ein einzelner Anschluss fremde Konten aussperren.
+	$frei  = academy_bremse( 'login-ip', $ip, 100, ACADEMY_FENSTER )
+		&& academy_bremse( 'login-paar', "$email|$ip", 10, ACADEMY_FENSTER )
+		&& academy_bremse( 'login-konto', $email, 40, ACADEMY_FENSTER );
 	if ( ! $frei ) {
 		academy_meldung( 'Das waren zu viele Versuche. Warte eine Viertelstunde oder setz dein Passwort neu.', 'fehler' );
 		academy_anmelden_seite( $email, 429 );

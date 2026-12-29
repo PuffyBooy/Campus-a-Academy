@@ -40,7 +40,10 @@ pruefe( 'Speichern', $anna->api( '/stand', array( 'stand' => $stand ) )['json'],
 pruefe( 'Texte kommen unverändert zurück', $gelesen( $aid ), $stand );
 $anna->api( '/stand', array( 'stand' => array( 'ok' => array( '0' => 1 ), 'txt' => new stdClass() ) ) );
 pruefe( 'ok bleibt ein Objekt und verliert nichts', json_encode( academy_stand( $aid )['ok'] ), '{"0":1,"1":1,"f5":1}' );
-pruefe( 'Leeres txt bleibt ein Objekt', json_encode( academy_stand( $aid )['txt'] ), '{}' );
+pruefe( 'Leeres txt löscht keine Texte', (array) academy_stand( $aid )['txt'], array( 3 => $text ) );
+$anna->api( '/stand', array( 'stand' => array( 'sch' => array( 'id' => 'meldung', 'x' => array( 'meldung' => 'Neu' ) ) ) ) );
+pruefe( 'Texte vom Schreibtrainer werden einzeln vereint', $gelesen( $aid )['sch']['x'], array( 'meldung' => 'Neu', 'eigen' => $text ) );
+$anna->api( '/stand', array( 'stand' => array( 'sch' => array( 'id' => 'eigen', 'x' => array( 'meldung' => '' ) ) ) ) );
 pruefe( 'Fehlende Teile bleiben erhalten', academy_stand( $aid )['sch']['id'], 'eigen' );
 $anna->api( '/stand', array( 'stand' => array( 'ok' => array( '7' => 1 ) ) ) );
 pruefe( 'Zweiter Tab vereint', json_encode( academy_stand( $aid )['ok'] ), '{"0":1,"1":1,"7":1,"f5":1}' );
@@ -68,7 +71,7 @@ pruefe( 'Nach den Fehlern ist nichts verloren', json_encode( academy_stand( $aid
 pruefe( 'Lernstand anderer bleibt leer', academy_stand( $bid ), null );
 
 $anna->hole( '/api/stand', '{"stand":{"txt":{"4":"halbes \\ud83c Emoji, ganzes \\ud83c\\udfa4, Text \\\\ud83c"}}}', $anna->apikopf() );
-pruefe( 'Ein halbes Emoji verhindert das Speichern nicht', $gelesen( $aid )['txt'], array( '4' => "halbes \u{FFFD} Emoji, ganzes 🎤, Text \\ud83c" ) );
+pruefe( 'Ein halbes Emoji verhindert das Speichern nicht', array_slice( $gelesen( $aid )['txt'], 0, 1, true ), array( '4' => "halbes \u{FFFD} Emoji, ganzes 🎤, Text \\ud83c" ) );
 
 // Viele Tabs zugleich: Jede Lektion muss ankommen, auch beim allerersten Speichern.
 foreach ( array( 'Anna' => array( $anna, $aid ), 'Bert, erstes Speichern' => array( $bert, $bid ) ) as $wer => list( $web_, $id ) ) {

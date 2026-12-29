@@ -432,14 +432,23 @@ function academy_schluss(): void {
 
 /** Steht in config.php eine Adresse mit https, gilt sie für alle. */
 function academy_https_erzwingen(): void {
-	if ( ! str_starts_with( (string) academy_config( 'adresse', '' ), 'https://' ) || academy_https() ) {
+	if ( ! str_starts_with( (string) academy_config( 'adresse', '' ), 'https://' ) ) {
 		return;
 	}
-	// Manche Proxys nehmen HTTPS an und sagen es PHP nicht. Kommt der Browser sofort wieder, ist das so ein Fall.
-	if ( isset( $_COOKIE['academy_https'] ) ) {
+	$merken = static fn( int $bis ) => setcookie( 'academy_https', '1', array( 'expires' => $bis, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax' ) );
+	$schon  = isset( $_COOKIE['academy_https'] );
+	if ( academy_https() ) {
+		if ( $schon ) {
+			$merken( 1 ); // PHP erkennt HTTPS, der Vermerk für stumme Proxys ist nicht nötig.
+		}
 		return;
 	}
-	setcookie( 'academy_https', '1', array( 'expires' => time() + 60, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax' ) );
+	// Manche Proxys nehmen HTTPS an und sagen es PHP nicht. Kommt der Browser mit dem Vermerk wieder, ist das so ein Fall.
+	// Er erneuert sich mit jeder Anfrage, denn eine Umleitung mitten im Speichern würde die Daten verlieren.
+	$merken( time() + 7 * 86400 );
+	if ( $schon ) {
+		return;
+	}
 	$ziel  = academy_ziel( academy_pfad() );
 	$frage = (string) ( $_SERVER['QUERY_STRING'] ?? '' );
 	header( 'Location: ' . academy_url( $ziel, true ) . ( '' !== $frage ? '?' . $frage : '' ), true, 'POST' === $_SERVER['REQUEST_METHOD'] ? 303 : 302 );

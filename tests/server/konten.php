@@ -180,6 +180,7 @@ $zahl = array_count_values( array_column( zugleich( $paare ), 'status' ) );
 ksort( $zahl );
 pruefe( 'Zehn Versuche, auch wenn alle zugleich kommen', $zahl, array( 401 => 10, 429 => 4 ) );
 pruefe( 'Danach hilft auch das richtige Passwort nicht', ( new Besuch( $basis ) )->anmelden( 'bert@example.test' )['status'], 429 );
+pruefe( 'Abgewiesene Versuche zählen nicht gegen das Konto', (int) academy_db()->query( 'SELECT anzahl FROM ' . academy_t( 'bremse' ) . ' WHERE id = ' . academy_db()->quote( academy_bremse_id( 'login-konto', 'bert@example.test' ) ) )->fetchColumn(), 10 );
 pruefe( 'Andere Konten sind nicht betroffen', ( new Besuch( $basis ) )->anmelden( 'anna@example.test' )['status'], 303 );
 pruefe( 'IP-Adresse steht nirgends im Klartext', str_contains( json_encode( academy_db()->query( 'SELECT * FROM ' . academy_t( 'bremse' ) )->fetchAll() ), '127.0.0.1' ), false );
 academy_db()->exec( 'UPDATE ' . academy_t( 'bremse' ) . ' SET ablauf = ' . ( time() - 1 ) );

@@ -155,7 +155,7 @@ function academy_stand_pruefen( $stand ): ?array {
 	return $sauber;
 }
 
-/** Speichert und vereint dabei ok mit dem, was schon da ist. $neu kommt aus academy_stand_pruefen(). */
+/** Speichert und vereint dabei ok und die einzelnen Texte mit dem, was schon da ist. $neu kommt aus academy_stand_pruefen(). */
 function academy_stand_speichern( int $konto_id, array $neu ): bool {
 	return academy_transaktion(
 		function ( PDO $db ) use ( $konto_id, $neu ) {
@@ -167,13 +167,16 @@ function academy_stand_speichern( int $konto_id, array $neu ): bool {
 			$alt        = json_decode( (string) $q->fetchColumn(), true ) ?: array();
 			$ganz       = $neu + $alt + academy_stand_leer();
 			$ganz['ok'] = ( $neu['ok'] ?? array() ) + ( $alt['ok'] ?? array() );
+			// Texte einzeln vereinen: Ein zweites offenes Gerät schickt nur, was sich dort geändert hat.
+			$ganz['txt']      = ( $neu['txt'] ?? array() ) + ( $alt['txt'] ?? array() );
+			$ganz['sch']['x'] = ( $neu['sch']['x'] ?? array() ) + ( $alt['sch']['x'] ?? array() );
+			ksort( $ganz['ok'] );
+			$json = json_encode( $ganz, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION );
 			// Sonst wächst der Eintrag mit immer neuen Schlüsseln ohne Ende.
-			if ( count( $ganz['ok'] ) > 300 ) {
+			if ( count( $ganz['ok'] ) > 300 || count( $ganz['txt'] ) > 300 || strlen( $json ) > ACADEMY_STAND_MAX + 2000 ) {
 				return false;
 			}
-			ksort( $ganz['ok'] );
-			$db->prepare( "UPDATE $t SET stand = ?, geaendert = ? WHERE konto_id = ?" )
-				->execute( array( json_encode( $ganz, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION ), academy_jetzt(), $konto_id ) );
+			$db->prepare( "UPDATE $t SET stand = ?, geaendert = ? WHERE konto_id = ?" )->execute( array( $json, academy_jetzt(), $konto_id ) );
 			return true;
 		}
 	);
