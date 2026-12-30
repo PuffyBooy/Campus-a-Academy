@@ -279,7 +279,7 @@ function academy_abgabe_seite( ?string $id = null, array $eingabe = array(), int
 				'<div class="feld"><label for="f-zitat">Stelle im Text</label><textarea id="f-zitat" name="zitat" rows="2" required maxlength="600">' . e( $eingabe['zitat'] ?? '' ) . '</textarea></div>'
 				. '<div class="feld"><label for="f-text">Deine Frage oder dein Hinweis</label><textarea id="f-text" name="text" rows="3" required maxlength="1000" placeholder="Wer hat tatsächlich abgestimmt?">' . e( $eingabe['text'] ?? '' ) . '</textarea></div>',
 				'Kommentar speichern'
-			) . '</section><section class="k pad st"><h2>Entscheiden</h2>'
+			) . '</section><section class="k pad st"><h2>Wie geht es weiter?</h2>'
 			. ( $aktuell['kommentare'] ? $form( 'zurueck', '<p>Die Person sieht deine Kommentare und kann eine neue Version einreichen.</p>', 'Zur Überarbeitung geben' ) : '<p>Zur Überarbeitung geht der Text, sobald mindestens ein Kommentar dabei ist.</p>' )
 			. $form( 'frei', '<p>Die Meldung ist fertig. Danach sind keine Änderungen mehr möglich.</p>', 'Freigeben', 'b o' ) . '</section></div>';
 	}
@@ -287,11 +287,11 @@ function academy_abgabe_seite( ?string $id = null, array $eingabe = array(), int
 	$auto   = academy_belege_zaehlen( $aktuell['belege'] );
 	$felder = '';
 	foreach ( academy_auftrag()['kriterien'] as $name => $k ) {
-		$zaehlt  = null === $auto[ $name ] ? 'keine Angabe' : ( $auto[ $name ] ? 'passt' : 'braucht Hilfe' );
+		$zaehlt  = null === $auto[ $name ] ? 'keine Angabe' : ( $auto[ $name ] ? 'passt' : 'Unterstützung sinnvoll' );
 		$felder .= '<div class="zwei"><div><h3>' . e( $k['name'] ) . '</h3><p>' . e( academy_beleg_worte( $name, $aktuell['belege'] ) ) . '</p><p class="klein mut">Fundstelle: ' . e( $k['hilfe'] ) . '</p></div>'
-			. academy_auswahl( $name, 'Dein Urteil', array( '' => "Automatisch: $zaehlt", 'passt' => 'Passt', 'hilfe' => 'Braucht Hilfe' ), $aktuell['urteile'][ $name ] ?? '' ) . '</div>';
+			. academy_auswahl( $name, 'Deine Einschätzung', array( '' => "Automatisch: $zaehlt", 'passt' => 'Passt', 'hilfe' => 'Unterstützung sinnvoll' ), $aktuell['urteile'][ $name ] ?? '' ) . '</div>';
 	}
-	$html .= '<section class="k pad st"><h2>Für die Redaktionssitzung</h2><p>Diese Angaben kamen mit Version ' . (int) $aktuell['nummer'] . '. Lies nach, ob der Text dazu passt, und ändere das Urteil, wenn nötig.</p>' . $form( 'urteile', $felder, 'Urteile speichern', 'b o' ) . '</section>'
+	$html .= '<section class="k pad st"><h2>Für die Redaktionssitzung</h2><p>Diese Angaben kamen mit Version ' . (int) $aktuell['nummer'] . '. Lies nach, ob der Text dazu passt, und ändere die Einschätzung, wenn nötig.</p>' . $form( 'urteile', $felder, 'Einschätzung speichern', 'b o' ) . '</section>'
 		. '<p><a href="' . e( academy_url( '/verwaltung/abgaben' ) ) . '">Zurück zu allen Abgaben</a></p>';
 	academy_verwaltung_rahmen( 'Meldung von ' . $a['name'], $html, '/verwaltung/abgaben', $status, array( 'redigieren.js' ) );
 }
@@ -320,7 +320,7 @@ function academy_abgabe_absenden(): void {
 						}
 					}
 					$db->prepare( 'UPDATE ' . academy_t( 'fassungen' ) . ' SET urteile = ? WHERE id = ?' )->execute( array( json_encode( (object) $urteile ), $f['id'] ) );
-					return 'Deine Urteile sind gespeichert.';
+					return 'Deine Einschätzung ist gespeichert.';
 				}
 				if ( 'eingereicht' !== $zustand ) {
 					throw new AcademyFehler( 'Diese Meldung liegt gerade nicht bei der Redaktion.' );
@@ -381,7 +381,7 @@ function academy_sitzung_fassungen(): array {
 function academy_sitzung_seite(): void {
 	$fassungen = academy_sitzung_fassungen();
 	if ( ! $fassungen ) {
-		academy_verwaltung_rahmen( 'Redaktionssitzung', '<section class="k pad"><p>Noch keine Abgaben. Sobald Meldungen da sind, siehst du hier, wobei die Gruppe Hilfe braucht.</p></section>', '/verwaltung/sitzung' );
+		academy_verwaltung_rahmen( 'Redaktionssitzung', '<section class="k pad"><p>Noch keine Abgaben. Sobald Meldungen da sind, siehst du hier, wobei die Redaktion unterstützen kann.</p></section>', '/verwaltung/sitzung' );
 		return;
 	}
 	$kriterien = academy_auftrag()['kriterien'];
@@ -394,10 +394,10 @@ function academy_sitzung_seite(): void {
 	$balken = '';
 	foreach ( $zahlen as $name => $z ) {
 		$ohne    = count( $fassungen ) - $z['von'];
-		$balken .= '<div><p><b>' . e( $kriterien[ $name ]['name'] ) . ':</b> ' . ( $z['von'] ? "{$z['hilfe']} von {$z['von']} brauchen Hilfe" : 'Niemand hat etwas angegeben' ) . ( $ohne && $z['von'] ? ", $ohne ohne Angabe" : '' )
+		$balken .= '<div><p><b>' . e( $kriterien[ $name ]['name'] ) . ':</b> ' . ( $z['von'] ? "{$z['hilfe']} von {$z['von']} mit offenen Fragen" : 'Niemand hat etwas angegeben' ) . ( $ohne && $z['von'] ? ", $ohne ohne Angabe" : '' )
 			. '</p><div class="bar" aria-hidden="true"><i style="width:' . ( $z['von'] ? round( 100 * $z['hilfe'] / $z['von'] ) : 0 ) . '%"></i></div></div>';
 	}
-	$html = '<section class="k pad st"><h2>Wobei die Gruppe Hilfe braucht</h2>' . $balken . '<p class="klein mut">Gezählt wird die neueste Version jeder Person. Urteile der Redaktion gehen vor.</p></section>';
+	$html = '<section class="k pad st"><h2>Wobei die Redaktion unterstützen kann</h2>' . $balken . '<p class="klein mut">Gezählt wird die neueste Version jeder Person. Was die Redaktion einschätzt, geht vor. Es geht um gemeinsame Fragen, Noten gibt es keine.</p></section>';
 
 	$buchstabe = 'A';
 	foreach ( array_filter( $fassungen, fn( $f ) => $f['besprechen'] ) as $f ) {

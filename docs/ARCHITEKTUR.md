@@ -24,6 +24,7 @@ website/
 demo/                    Demo ohne Server für GitHub Pages
 tests/                   Tests
 bauen.sh                 baut dist/campus-a-academy.zip
+verteilen.sh             lädt die Academy per FTPS hoch, Workflow „Website aktualisieren“
 ```
 
 `website/app/img/privat/` enthält Fotos und Logo von campus a und steht in `.gitignore`, weil das Repo öffentlich ist. Fehlt der Ordner, zeigt die App gezeichnete Bilder und einen Schriftzug.
@@ -90,4 +91,4 @@ Fällt die KI aus, ist sie nicht eingerichtet oder ist das Tageslimit erreicht, 
 - **Nachfragen:** `tr.versuche` hält beide Gespräche, `tr.ab` die Stelle, an der sie sich trennen. Nach der Wahl arbeitet die App nur mit `tr.chat` weiter. Themen in `off.nach` mit `true` an dritter Stelle bekommen in der Schicht immer die feste Antwort, auch mit KI. So sind beide Versuche vergleichbar.
 - **Titel:** `titelOhneBeleg()` in `app/regeln.js` erkennt nur Zahlen, Monate, Parkplätze und die Frage, ob etwas beschlossen ist.
 - **Abgabe:** Zustände `eingereicht`, `ueberarbeitung`, `freigegeben`. Eine Version ändert sich nie. Eine neue ist nur nach der Rückgabe möglich, Kommentare hängen an Version und Zitat und erscheinen für die Lernenden erst mit der Rückgabe.
-- **Redaktionssitzung:** Angaben mit Fundstelle zählt der Server, ein Urteil der Redaktion geht vor. `kriterien` in `auftrag.php` bleibt am Server. In der Demo gibt es keine Verwaltung, die Antwort der Redaktion ist dort ein fester Text.
+- **Redaktionssitzung:** Angaben mit Fundstelle zählt der Server, die Einschätzung der Redaktion geht vor. Die Ansicht begleitet Lernende, sie benotet nicht. `kriterien` in `auftrag.php` bleibt am Server. In der Demo gibt es keine Verwaltung, die Antwort der Redaktion ist dort ein fester Text.

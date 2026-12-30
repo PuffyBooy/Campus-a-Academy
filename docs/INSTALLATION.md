@@ -138,6 +138,29 @@ Lade zuerst dich selbst mit einer zweiten Adresse ein und geh den ganzen Weg ein
 
 `config.php` ist nicht im ZIP und bleibt deshalb stehen. Die Tabellen bringt die Academy beim ersten Aufruf selbst auf den neuen Stand. Eigene Änderungen an `.htaccess` gehen beim Überschreiben verloren. Hast du das ZIP früher mit `--privat` gebaut, bleiben die Bilder auf dem Webspace auch dann liegen, wenn das neue ZIP sie nicht enthält.
 
+## Automatisch über GitHub aktualisieren
+
+Einmal eingerichtet, lädt GitHub jede Änderung von selbst auf den Webspace, sobald alle Tests bestanden sind. Die Seite läuft weiter bei World4You, denn GitHub Pages kann weder PHP noch eine Datenbank.
+
+1. Leg im Kundencenter unter **Dein Paket > Webspace > FTP** einen eigenen FTP-Account an und teil ihm nur den Ordner der Academy zu, zum Beispiel `/academy`. So kommt GitHub an nichts anderes. ([Mehrere FTP-Accounts](https://faq.world4you.com/de/articles/4490-wozu-brauche-ich-mehrere-ftp-accounts))
+2. Öffne auf GitHub [Settings > Secrets and variables > Actions](https://github.com/PuffyBooy/Campus-a-Academy/settings/secrets/actions) und leg mit **New repository secret** drei Einträge an:
+
+   | Name | Wert |
+   |---|---|
+   | `FTP_SERVER` | Name des Servers aus dem Kundencenter, ohne `ftp://` |
+   | `FTP_BENUTZER` | Benutzername des neuen FTP-Accounts |
+   | `FTP_PASSWORT` | sein Passwort |
+
+3. Öffne [Website aktualisieren](https://github.com/PuffyBooy/Campus-a-Academy/actions/workflows/website.yml) und klicke auf **Run workflow**. Grün heißt, die Dateien sind oben. Ab jetzt läuft es bei jeder Änderung von selbst.
+4. Bei einer neuen Installation geh danach zu Schritt 7. Schritt 6 brauchst du dann nicht.
+5. Fotos und Logo von campus a liegen nicht auf GitHub, weil das Repo öffentlich ist. Lade den Ordner `app/img/privat` aus dem ZIP mit FileZilla einmal an dieselbe Stelle am Webspace. Danach bleibt er dort.
+
+GitHub löscht am Webspace nichts. `config.php`, die Datenbank und die Fotos rührt es nicht an. Neue Tabellen legt die Academy beim nächsten Aufruf selbst an. Mach trotzdem regelmäßig eine Sicherung.
+
+Kann der FTP-Account nicht auf einen Ordner beschränkt werden, leg bei den Secrets im Reiter **Variables** die Variable `FTP_ORDNER` mit dem Pfad an, zum Beispiel `/academy`. Liegt am Ziel eine andere Website, bricht GitHub ab und lädt nichts hoch.
+
+**Nicht bestätigt:** ob das Zertifikat des FTP-Servers zu dem Namen im Kundencenter passt. Meldet GitHub „Certificate verification“, frag den Support nach dem richtigen Namen für FTPS. Zum Abschalten löschst du die drei Secrets.
+
 ## Sicherung
 
 Du brauchst zwei Teile: die Datenbank und `config.php`. Alles andere steckt im ZIP.

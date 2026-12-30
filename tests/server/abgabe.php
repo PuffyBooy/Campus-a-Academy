@@ -70,7 +70,7 @@ $zahl  = fn( array $b ) => academy_belege_zaehlen( $b + array( 'betrag' => '', '
 pruefe( 'Zählung: passt', $zahl( array( 'betrag' => 'rund 62 Tausend', 'betrag_q' => 'budget', 'zeit' => '09.12.', 'zeit_q' => 'interview', 'umfrage' => 'zehn' ) ), array( 'betrag' => true, 'zeitpunkt' => true, 'umfrage' => true ) );
 pruefe( 'Zählung: braucht Hilfe', $zahl( array( 'betrag' => '62.000', 'betrag_q' => 'kommentar', 'zeit' => 'Oktober', 'zeit_q' => 'interview', 'umfrage' => 'alle' ) ), array( 'betrag' => false, 'zeitpunkt' => false, 'umfrage' => false ) );
 pruefe( 'Zählung: keine Angabe', $zahl( array() ), array( 'betrag' => null, 'zeitpunkt' => null, 'umfrage' => null ) );
-pruefe( 'Sitzung zählt die neueste Version', str_contains( $gruppe['rita']->hole( '/verwaltung/sitzung' )['text'], '1 von 2 brauchen Hilfe' ) );
+pruefe( 'Sitzung zählt die neueste Version', str_contains( $gruppe['rita']->hole( '/verwaltung/sitzung' )['text'], '1 von 2 mit offenen Fragen' ) );
 $alle = array_map( 'strval', academy_db()->query( 'SELECT id FROM ' . academy_t( 'abgaben' ) . " WHERE zustand <> 'neu'" )->fetchAll( PDO::FETCH_COLUMN ) );
 $gruppe['rita']->formular( '/verwaltung/sitzung', array( 'abgabe' => array( ...$alle, '999' ) ) );
 $gewaehlt = fn() => (int) academy_db()->query( 'SELECT SUM(besprechen) FROM ' . academy_t( 'abgaben' ) )->fetchColumn();
@@ -80,7 +80,7 @@ $html = $gruppe['rita']->hole( '/verwaltung/sitzung' )['text'];
 pruefe( 'Zwei Überschriften ohne Namen, mit Fundstelle', array( $gewaehlt(), str_contains( $html, 'Überschrift B' ), str_contains( $html, 'laufende Kosten im Jahr: 62.000 Euro' ), (bool) preg_match( '/\b(Anna|Bert)\b/', $html ) ), array( 2, true, true, false ) );
 $i = $ids( 'anna' );
 $tu( 'urteile', array( 'betrag' => 'hilfe', 'zeitpunkt' => '<x>', 'umfrage' => '' ) );
-pruefe( 'Urteil der Redaktion geht vor', array( academy_belege_ergebnis( array_slice( academy_fassungen( (int) $i['id'] ), -1 )[0] )['betrag'], str_contains( $gruppe['rita']->hole( '/verwaltung/sitzung' )['text'], '2 von 2 brauchen Hilfe' ) ), array( false, true ) );
+pruefe( 'Urteil der Redaktion geht vor', array( academy_belege_ergebnis( array_slice( academy_fassungen( (int) $i['id'] ), -1 )[0] )['betrag'], str_contains( $gruppe['rita']->hole( '/verwaltung/sitzung' )['text'], '2 von 2 mit offenen Fragen' ) ), array( false, true ) );
 
 // Feste Antworten in der Schicht
 $frag = fn( string $x, array $mehr = array() ) => $gruppe['bert']->api( '/interview/frage', $mehr + array( 'rolle' => 'brandner', 'chat' => array( array( 'v' => 'sie', 'x' => academy_rolle( 'brandner' )['start'] ), array( 'v' => 'ich', 'x' => $x, 'p' => 'genau' ) ) ) )['json'];

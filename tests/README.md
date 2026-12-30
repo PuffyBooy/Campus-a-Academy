@@ -34,3 +34,7 @@ Fehlt noch ein Modul in `kern/`, hilft `ACADEMY_ENTWICKLUNG=1` davor.
 ## Im Browser
 
 `node tests/durchlauf.js` geht den ganzen Weg von der Installation über die Einladung bis zur Auswertung eines Interviews, `node tests/demo.js` prüft die Demo. Beide brauchen Playwright mit Chromium. Ein Ordner als Angabe hinter `durchlauf.js` legt dort Bilder aller Seiten in zwei Breiten ab.
+
+## Hochladen
+
+`bash tests/verteilen.sh` prüft `verteilen.sh` als root gegen einen eigenen FTPS-Server (lftp, vsftpd): Einstellungen und Fotos bleiben, andere Websites bleiben unberührt, ohne gültiges Zertifikat geht nichts hinaus.

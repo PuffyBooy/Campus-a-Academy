@@ -74,3 +74,17 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Demo bauen und testen
         run: node tests/demo.js
+
+  verteilen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Hochladen gegen einen eigenen FTPS-Server testen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp vsftpd >/dev/null
+          sudo systemctl stop vsftpd || true
+          sudo bash tests/verteilen.sh
