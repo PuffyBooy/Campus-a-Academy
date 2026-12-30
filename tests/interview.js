@@ -75,7 +75,10 @@ async function pruefe(name, optionen, was) {
     console.log('ok     ' + name);
   } catch (f) {
     pannen.push(name);
-    console.log(`FEHLER ${name}: ${f.stack.split('\n').filter((z) => /^\w|interview.js/.test(z.trim())).join(' ')} ${fehler.join(' | ')}`);
+    // Was lag zuletzt auf der Seite? Hilft, wenn ein Klick nur auf GitHub hängen bleibt.
+    const stand = await Promise.race([seite.evaluate(() => [document.body.dataset.zustand, document.body.dataset.phase, ...[...document.querySelectorAll('main,form')].map((m) => m.id + (m.hidden ? ' zu' : ' offen')), document.visibilityState].join(', ')), new Promise((r) => setTimeout(r, 5000, 'Seite antwortet nicht'))]).catch((e) => e.message);
+    console.log('       Stand: ' + stand);
+    console.log(`FEHLER ${name}: ${f.stack.split('\n').filter((z) => /^(\w|- )|interview.js/.test(z.trim())).join(' ')} ${fehler.join(' | ')}`);
   }
   await kontext.close();
 }
