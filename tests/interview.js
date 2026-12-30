@@ -40,7 +40,7 @@ function nachbau({ erkennung, mikro }) {
   speechSynthesis.getVoices = () => [{ lang: 'de-AT', name: 'Test' }];
   window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
   let uhr;
-  speechSynthesis.speak = (u) => { window.gesagt.push(u.text); u.onstart(); uhr = setTimeout(() => u.onend(), 1500); };
+  speechSynthesis.speak = (u) => { window.gesagt.push(u.text); u.onstart(); if (!window.redetWeiter) uhr = setTimeout(() => u.onend(), 1500); };
   speechSynthesis.cancel = () => { clearTimeout(uhr); };
 }
 const SDK = `window.gesagt=[];{let rec=null;window.offen=()=>!!rec;window.sag=t=>{window.war=[];rec.recognizing(null,{result:{text:t.slice(0,9)}});rec.recognized(null,{result:{text:t}})};
@@ -91,15 +91,14 @@ const hoert = (seite) => seite.waitForFunction(() => document.body.dataset.zusta
     await bild(vorsatz + '3-spricht');
     await hoert(s);
     assert.equal(await s.textContent('#zahl'), '1 von 8 Fragen');
-    await s.evaluate(() => sag('verhört'));
-    await s.evaluate(() => document.getElementById('weg').click()); // Ohne Grafikkarte wäre ein echter Klick langsamer als die Sprechpause.
+    await s.evaluate(() => { sag('verhört'); document.getElementById('weg').click(); }); // Ohne Grafikkarte wäre ein echter Klick langsamer als die Sprechpause.
     await s.waitForFunction(() => document.getElementById('ich').hidden && offen());
     await hoert(s);
     assert.equal(await s.textContent('#zahl'), '1 von 8 Fragen');
-    await s.evaluate(() => sag('Wohin geht das Geld?'));
-    await s.click('#mikro');
+    // Sie redet weiter, bis sie unterbrochen wird. So hängt der Test nicht am Tempo des Rechners.
+    await s.evaluate(() => { window.redetWeiter = true; sag('Wohin geht das Geld?'); document.getElementById('mikro').click(); });
     await lage(s, 'spricht');
-    await s.evaluate(() => document.getElementById('mikro').click()); // unterbrechen
+    await s.click('#mikro'); // unterbrechen
     await hoert(s);
     await s.click('#ende');
     await s.waitForSelector('#liste');
@@ -143,7 +142,7 @@ const hoert = (seite) => seite.waitForFunction(() => document.body.dataset.zusta
     }, async (s, bild) => {
       await s.waitForFunction(() => /Azure.*KI/.test(document.getElementById('womit').textContent));
       await s.click('#los');
-      for (let i = 1; i <= 8; i++) { await hoert(s); await s.evaluate(() => sag('Wie kam es dazu?')); await s.click('#mikro'); if (i < 8) await s.waitForFunction((n) => document.getElementById('zahl').textContent.startsWith(n + ' von'), i); }
+      for (let i = 1; i <= 8; i++) { await hoert(s); await s.evaluate(() => { sag('Wie kam es dazu?'); document.getElementById('mikro').click(); }); if (i < 8) await s.waitForFunction((n) => document.getElementById('zahl').textContent.startsWith(n + ' von'), i); }
       await lage(s, 'schluss'); // Nach acht Fragen verabschiedet sie sich.
       assert.ok((await s.evaluate(() => gesagt)).some((t) => /Musikverein\.$/.test(t)));
       await s.click('#mikro');
