@@ -122,8 +122,8 @@ const oeffne = async (seite, hash) => {
     await seite.getByRole('button', { name: 'Gespräch beginnen' }).click();
     await seite.getByText(r.start).waitFor();
     const fragen = [
-      ['Wann ist die Entscheidung gefallen?', r.off.nach[0][1]],
-      ['Wohin fließt das Geld genau?', r.off.nach[1][1]],
+      ['Wann ist die Entscheidung gefallen?', r.off.nach[1][1]],
+      ['Wohin fließt das Geld genau?', r.off.nach[2][1]],
       ['Finden Sie das gut?', null],
     ];
     for (const [i, [frage, antwort]] of fragen.entries()) {
@@ -153,6 +153,127 @@ const oeffne = async (seite, hash) => {
     assert.equal(await seite.getByLabel('Dein Text').inputValue(), text);
     await oeffne(seite, '#trainer');
     await seite.getByText('3 Fragen gestellt').waitFor();
+  });
+
+  const MELDUNG = `Das Jugendzentrum in Oberwaldbach schließt mit Jahresende. Den Beschluss fasste der Gemeinderat am 9. Dezember, sagt Bürgermeisterin Helga Brandner im Interview. Auf Instagram hieß es, das Haus sei schon zu. Das stimmt nicht. Laut Leiterin hat es bis 31. Dezember offen. Auch die Kosten waren falsch angegeben. Im Budget der Gemeinde stehen 62.000 Euro im Jahr. Jede Woche kommen rund 80 Jugendliche ins Haus. In einer Umfrage waren 80 Prozent für den Erhalt. Die Gemeinde begründet das Aus mit Sparzwang. Gleichzeitig baut sie 40 neue Parkplätze um 180.000 Euro. Wohin die Jugendlichen im neuen Jahr gehen sollen, ist offen.`;
+  await pruefe('Redaktionsschicht am Handy vom Faktencheck bis zur Freigabe', async () => {
+    const k = await browser.newContext({ viewport: { width: 360, height: 740 } });
+    const s = await k.newPage();
+    beobachte(s);
+    s.setDefaultTimeout(8000);
+    const bild = async (name) => {
+      assert.equal(await breite(s), '', name);
+      if (process.env.BILDER) await s.screenshot({ path: `${process.env.BILDER}/${name}.png`, fullPage: true });
+    };
+    const knopf = (name) => s.getByRole('button', { name, exact: true }).click();
+    const warte = (was) => s.waitForFunction(was);
+    await s.goto(BASIS);
+    await bild('start');
+    await s.getByRole('link', { name: 'Schicht beginnen' }).click();
+    await warte(() => location.hash === '#fall-f1');
+
+    // 1: Betrag mit Fundstelle
+    await oeffne(s, '#fall-f5');
+    await s.getByRole('button', { name: 'Großteils falsch' }).click();
+    await s.getByLabel('Titel').fill('Jugendzentrum hat noch offen');
+    await s.getByLabel('Dein Faktencheck').fill('Das Jugendzentrum in Oberwaldbach hat bis 31. Dezember offen, sagt die Leiterin. Es kostet laut Budget 62.000 Euro im Jahr. Das Foto im Beitrag zeigt Unterwaldbach und stammt vermutlich aus dem Jahr 2019.');
+    await knopf('Fertigstellen');
+    await s.locator('#r').getByText('Woher weißt du das?').waitFor();
+    await s.getByLabel('Diesen Betrag').fill('620.000 Euro');
+    await s.getByLabel('Hier hast du ihn').selectOption('budget');
+    await s.locator('#bh').getByText('laufende Kosten im Jahr: 62.000 Euro').waitFor();
+    await knopf('Fertigstellen');
+    assert.equal(await s.locator('#weiter').count(), 0);
+    await bild('betrag');
+    await s.getByLabel('Diesen Betrag').fill('62.000 Euro');
+    await knopf('Fertigstellen');
+    await s.getByText('Die Kosten kennst du. Finde jetzt heraus, wann die Entscheidung fiel.').waitFor();
+    await s.getByRole('link', { name: 'Bürgermeisterin befragen' }).click();
+
+    // 2 und 3: Interview, zurück vor die Frage, vergleichen
+    await knopf('Gespräch beginnen');
+    const frage = async (x) => {
+      await s.getByLabel('Deine Frage').fill(x);
+      await knopf('Fragen');
+    };
+    await frage('Wann ist die Entscheidung zur Schließung gefallen?');
+    await s.getByText(r.off.nach[1][1]).waitFor();
+    await knopf('Hier noch einmal nachfragen');
+    await s.getByText('Zweiter Versuch').waitFor();
+    await bild('nachfragen');
+    assert.equal(await s.locator('#ch .m').count(), 1);
+    assert.ok(await s.locator('#en').isDisabled());
+    await frage('An welchem Tag wurde der verbindliche Beschluss gefasst?');
+    await s.getByText(r.off.nach[0][1]).waitFor();
+    await knopf('Antworten vergleichen');
+    assert.deepEqual(await s.locator('.paar .verlauf').allInnerTexts().then((l) => l.map((x) => x.includes('9. Dezember'))), [false, true]);
+    await s.waitForFunction(() => JSON.parse(localStorage.getItem('academy-demo')).schicht.tr.st === 'vergleich');
+    const tr = await s.evaluate(() => JSON.parse(localStorage.getItem('academy-demo')).schicht.tr);
+    assert.deepEqual(tr.versuche[0].slice(0, tr.ab), tr.versuche[1].slice(0, tr.ab));
+    await s.getByLabel('Was weißt du jetzt').fill('Der Beschluss fiel erst am 9. Dezember.');
+    await s.getByLabel('Ändere oder bestätige ihn').fill('Gemeinderat beschloss Aus am 9. Dezember');
+    await s.getByLabel('Mit diesem Gespräch weiterarbeiten').first().check();
+    await knopf('Titel bestätigen und schreiben');
+    await s.getByText('nur im anderen Gespräch').waitFor();
+    await s.getByLabel('Mit diesem Gespräch weiterarbeiten').nth(1).check();
+    await s.getByLabel('Ändere oder bestätige ihn').fill('Entscheidung fiel schon im Oktober');
+    await knopf('Titel bestätigen und schreiben');
+    await s.getByText('Im Oktober wurde nur gesprochen').waitFor();
+    await bild('vergleich');
+    await s.getByLabel('Ändere oder bestätige ihn').fill('Gemeinderat beschloss Aus am 9. Dezember');
+    await knopf('Titel bestätigen und schreiben');
+    await warte(() => location.hash === '#schicht-schreiben');
+
+    // 2: Pause, gleiche Stelle, beide Quellen offen
+    await s.getByLabel('Dein Text').fill(MELDUNG.split(' ').slice(0, 30).join(' '));
+    await s.waitForFunction(() => JSON.parse(localStorage.getItem('academy-demo')).sch.x.schicht);
+    await s.goto('about:blank');
+    await s.goto(BASIS);
+    await s.getByRole('link', { name: 'Weitermachen' }).click();
+    assert.equal(await s.getByLabel('Dein Text').inputValue(), MELDUNG.split(' ').slice(0, 30).join(' '));
+    await s.locator('.quelle').getByText('laut Budget 62.000 Euro').waitFor();
+    await s.locator('.quelle').getByText('am 9. Dezember gefasst').waitFor();
+    await bild('schreiben');
+
+    // 4: einreichen, Kommentar, zweite Version
+    await knopf('An die Redaktion schicken');
+    await s.getByText('hat 30 Wörter').waitFor();
+    await s.getByLabel('Dein Text').fill(MELDUNG);
+    await s.getByLabel('Wann fiel der Beschluss?').fill('9. Dezember');
+    await knopf('An die Redaktion schicken');
+    await s.getByText('Wähl zu jeder Angabe die Fundstelle').waitFor();
+    await s.getByLabel('Fundstelle zum Zeitpunkt').selectOption('interview');
+    await s.getByLabel('Wer hat bei der Umfrage').selectOption('zehn');
+    await knopf('An die Redaktion schicken');
+    await s.locator('.status').getByText('Eingereicht').waitFor();
+    await knopf('Nach Rückmeldung sehen');
+    await s.locator('.status').getByText('Zur Überarbeitung').waitFor();
+    assert.match(await s.locator('.wortlaut mark').innerText(), /^In einer Umfrage waren 80 Prozent für den Erhalt\.1?$/);
+    await s.getByText('Wer hat tatsächlich abgestimmt?').waitFor();
+    await s.getByRole('link', { name: 'Meldung überarbeiten' }).click();
+    await knopf('Version 2 an die Redaktion schicken');
+    await s.getByText('hat die Redaktion schon').waitFor();
+    await s.getByLabel('Dein Text').fill(MELDUNG.replace('In einer Umfrage waren 80 Prozent für den Erhalt.', 'In einer freiwilligen Story-Umfrage stimmten acht von zehn für den Erhalt.'));
+    await knopf('Version 2 an die Redaktion schicken');
+    await s.getByRole('button', { name: 'Nach Rückmeldung sehen' }).click();
+    await s.locator('.status').getByText('Freigegeben').waitFor();
+    assert.deepEqual(await s.locator('.wortlaut ins').allInnerTexts(), ['In einer freiwilligen Story-Umfrage stimmten acht von zehn für den Erhalt.']);
+    assert.equal(await s.locator('.wortlaut').count(), 2);
+    await bild('versionen');
+    await oeffne(s, '#schicht');
+    assert.equal(await s.locator('.stationen .hk.x').count(), 3);
+    await bild('schicht');
+
+    // 5: Redigiertisch
+    await oeffne(s, '#redigieren-r1');
+    await knopf('Mit möglicher Lösung vergleichen');
+    await s.getByText('Schreib zuerst deine eigene Fassung').waitFor();
+    assert.ok(!(await s.locator('main').innerText()).includes('acht von zehn'));
+    await s.getByLabel('Deine Fassung').fill('Acht von zehn Menschen stimmten in der Story für das Haus.');
+    await knopf('Mit möglicher Lösung vergleichen');
+    await s.getByText('In einer freiwilligen Story-Umfrage stimmten acht von zehn Teilnehmenden für den Erhalt.').waitFor();
+    await bild('redigieren');
+    await k.close();
   });
 
   await pruefe('Kein Überstand bei 360 px', async () => {

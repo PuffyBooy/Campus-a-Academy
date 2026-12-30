@@ -84,6 +84,12 @@ academy_route( "GET", "/test/weiter", function () { academy_weiter( $_GET["z"] ?
 	academy_schema_anlegen();
 	academy_schema_anlegen();
 	pruefe( 'Tabellen lassen sich zweimal anlegen', academy_option( 'schema' ), ACADEMY_SCHEMA );
+	foreach ( array( 'kommentare', 'fassungen', 'abgaben' ) as $tabelle ) {
+		academy_db()->exec( 'DROP TABLE ' . academy_t( $tabelle ) );
+	}
+	academy_option_setzen( 'schema', 1 );
+	academy_schema_pruefen();
+	pruefe( 'Update von Schema 1 legt die neuen Tabellen an', array( academy_option( 'schema' ), (int) academy_db()->query( 'SELECT COUNT(*) FROM ' . academy_t( 'kommentare' ) )->fetchColumn() ), array( ACADEMY_SCHEMA, 0 ) );
 	pruefe( 'Alle Tabellen verwenden InnoDB', academy_db()->query( "SELECT DISTINCT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE '{$config['db']['praefix']}%'" )->fetchAll( PDO::FETCH_COLUMN ), array( 'InnoDB' ) );
 
 	$fall = "$ordner/fall.txt";
@@ -99,6 +105,7 @@ academy_route( "GET", "/test/weiter", function () { academy_weiter( $_GET["z"] ?
 	}
 
 	require __DIR__ . '/server/konten.php';
+	require __DIR__ . '/server/abgabe.php';
 	require __DIR__ . '/server/lernen.php';
 
 	$pannen = preg_grep( '/PHP (Warning|Notice|Deprecated|Fatal|Parse)|Academy: /', file( $log ) );

@@ -152,7 +152,7 @@ const knopf = (seite, name) => seite.getByRole('button', { name, exact: true });
     });
 
     await schritt('Seiten der App', async () => {
-      for (const h of ['kurse', 'kurs-recherche', 'kurs-fakten', 'lektion-0', 'lektion-13', 'fall-f1', 'interview', 'trainer', 'schreiben']) {
+      for (const h of ['kurse', 'schicht', 'kurs-redigieren', 'redigieren-r4', 'fall-f5', 'kurs-recherche', 'kurs-fakten', 'lektion-0', 'lektion-13', 'fall-f1', 'interview', 'trainer', 'schreiben']) {
         await mia.evaluate((x) => { location.hash = x; }, h);
         await mia.waitForTimeout(150);
         await ansehen(mia, `10-${h}`);
@@ -192,6 +192,98 @@ const knopf = (seite, name) => seite.getByRole('button', { name, exact: true });
       await mia.locator('main mark').first().waitFor();
       await ansehen(mia, '13-schreiben');
       await mia.waitForResponse((r) => r.url().endsWith('/api/stand') && r.ok());
+    });
+
+    const MELDUNG = `Das Jugendzentrum in Oberwaldbach schließt mit Jahresende. Den Beschluss fasste der Gemeinderat am 9. Dezember, sagt Bürgermeisterin Helga Brandner im Interview. Auf Instagram hieß es, das Haus sei schon zu. Das stimmt nicht. Laut Leiterin hat es bis 31. Dezember offen. Auch die Kosten waren falsch angegeben. Im Budget der Gemeinde stehen 62.000 Euro im Jahr. Jede Woche kommen rund 80 Jugendliche ins Haus. In einer Umfrage waren 80 Prozent für den Erhalt. Die Gemeinde begründet das Aus mit Sparzwang. Gleichzeitig baut sie 40 neue Parkplätze um 180.000 Euro. Wohin die Jugendlichen im neuen Jahr gehen sollen, ist offen.`;
+    await schritt('Redaktionsschicht: fragen, einreichen, redigieren, freigeben, besprechen', async () => {
+      await mia.goto(`${BASIS}#schicht`);
+      await mia.getByRole('link', { name: 'Schicht beginnen' }).click();
+      await mia.waitForFunction(() => location.hash.startsWith('#fall-'));
+      await mia.evaluate(() => { location.hash = 'schicht-interview'; });
+      await knopf(mia, 'Gespräch beginnen').click();
+      await mia.getByLabel('Deine Frage').fill('Wann ist die Entscheidung zur Schließung gefallen?');
+      await knopf(mia, 'Fragen').click();
+      await mia.getByText('Besprochen haben wir das im Oktober').waitFor();
+      await knopf(mia, 'Hier noch einmal nachfragen').click();
+      await mia.getByLabel('Deine Frage').fill('An welchem Tag wurde der verbindliche Beschluss gefasst?');
+      await knopf(mia, 'Fragen').click();
+      await mia.getByText('am 9. Dezember gefasst').waitFor();
+      await ansehen(mia, '14-nachfragen');
+      await knopf(mia, 'Antworten vergleichen').click();
+      await mia.getByLabel('Was weißt du jetzt').fill('Beschlossen wurde erst im Dezember.');
+      await mia.getByLabel('Ändere oder bestätige ihn').fill('Aus für das Jugendzentrum erst am 9. Dezember beschlossen');
+      await ansehen(mia, '15-vergleich');
+      const [gesichert] = await Promise.all([mia.waitForResponse((r) => r.url().endsWith('/api/stand')), knopf(mia, 'Titel bestätigen und schreiben').click()]);
+      assert.equal(gesichert.status(), 200);
+      await mia.reload();
+      await mia.getByLabel('Dein Text').fill(MELDUNG);
+      await mia.getByLabel('Wann fiel der Beschluss?').fill('Oktober');
+      await mia.getByLabel('Fundstelle zum Zeitpunkt').selectOption('interview');
+      await ansehen(mia, '16-schicht-schreiben');
+      await knopf(mia, 'An die Redaktion schicken').click();
+      await mia.locator('.status').getByText('Eingereicht').waitFor();
+
+      await leitung.goto(`${BASIS}verwaltung/abgaben`);
+      await ansehen(leitung, '17-abgaben');
+      await leitung.getByRole('link', { name: 'Mia <b>Muster</b>' }).click();
+      // Markieren wie mit der Maus füllt das Feld.
+      await leitung.evaluate(() => {
+        const n = document.querySelector('.wortlaut').firstChild, i = n.data.indexOf('80 Prozent'), r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + 10);
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+      });
+      await leitung.locator('.wortlaut').dispatchEvent('mouseup');
+      await leitung.waitForFunction(() => document.querySelector('#f-zitat').value === '80 Prozent');
+      await leitung.getByLabel('Deine Frage oder dein Hinweis').fill('Wer hat tatsächlich abgestimmt?');
+      await knopf(leitung, 'Kommentar speichern').click();
+      await knopf(leitung, 'Zur Überarbeitung geben').click();
+      await leitung.locator('.status').getByText('Zur Überarbeitung').waitFor();
+
+      await knopf(mia, 'Nach Rückmeldung sehen').click();
+      await mia.getByText('Wer hat tatsächlich abgestimmt?').waitFor();
+      assert.equal(await mia.locator('.wortlaut mark').innerText(), '80 Prozent1');
+      await mia.getByRole('link', { name: 'Meldung überarbeiten' }).click();
+      await mia.getByLabel('Dein Text').fill(MELDUNG.replace('In einer Umfrage waren 80 Prozent', 'In einer Story-Umfrage waren acht von zehn Teilnehmenden'));
+      await knopf(mia, 'Version 2 an die Redaktion schicken').click();
+      await mia.locator('.status').getByText('Eingereicht').waitFor();
+      await ansehen(mia, '18-versionen');
+
+      await leitung.reload();
+      await ansehen(leitung, '19-redigieren');
+      assert.equal(await leitung.locator('[data-fassung]').count(), 2);
+      await leitung.locator('#f-zitat').fill('Sparzwang');
+      await leitung.getByLabel('Deine Frage oder dein Hinweis').fill('Wer sagt das?');
+      await knopf(leitung, 'Kommentar speichern').click();
+      await knopf(leitung, 'Zur Überarbeitung geben').click();
+      await leitung.locator('.status').getByText('Zur Überarbeitung').waitFor();
+      await mia.goto(`${BASIS}?neu#schicht-schreiben`);
+      await mia.getByLabel('Dein Text').fill(MELDUNG.replace('mit Sparzwang', 'laut Aussendung mit Sparen'));
+      await knopf(mia, 'Version 3 an die Redaktion schicken').click();
+      await mia.getByText('Ältere Versionen').waitFor();
+      await leitung.reload();
+      // Bei drei Versionen steht die älteste zuletzt auf der Seite. Markieren zählt trotzdem nur in der neuesten.
+      const markiere = (nr) => leitung.evaluate((n) => {
+        const k = [...document.querySelectorAll('[data-fassung]')].find((x) => x.querySelector('.kick').textContent.startsWith(`Version ${n} `));
+        k.closest('details')?.setAttribute('open', '');
+        getSelection().selectAllChildren(k.querySelector('h2'));
+      }, nr);
+      await markiere(1);
+      await leitung.waitForTimeout(100);
+      assert.equal(await leitung.locator('#f-zitat').inputValue(), '');
+      await markiere(3);
+      await leitung.waitForFunction(() => document.querySelector('#f-zitat').value.startsWith('Aus für das'));
+      await knopf(leitung, 'Freigeben').click();
+      await leitung.locator('.status').getByText('Freigegeben').first().waitFor();
+      await leitung.goto(`${BASIS}verwaltung/sitzung`);
+      await leitung.getByLabel('Aus für das Jugendzentrum').check();
+      await knopf(leitung, 'Auswahl zeigen').click();
+      await leitung.getByText('Überschrift A').waitFor();
+      await ansehen(leitung, '20-sitzung');
+      assert.ok(!(await leitung.locator('main').innerText()).includes('Mia'));
+      await mia.goto(`${BASIS}#schreiben`);
+      await mia.reload();
     });
 
     await schritt('Lernstand am Server, auch auf einem anderen Gerät', async () => {

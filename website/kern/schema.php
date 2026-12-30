@@ -3,7 +3,7 @@
 
 defined( 'ACADEMY' ) || exit;
 
-const ACADEMY_SCHEMA = 1;
+const ACADEMY_SCHEMA = 2;
 
 /** Legt fehlende Tabellen an und bringt ältere auf den neuesten Stand. Mehrfaches Ausführen schadet nicht. */
 function academy_schema_anlegen(): void {
@@ -49,6 +49,40 @@ function academy_schema_anlegen(): void {
 		geaendert DATETIME NOT NULL,
 		FOREIGN KEY (konto_id) REFERENCES {$t( 'konten' )} (id) ON DELETE CASCADE
 	) $art" );
+	// Seit Version 2: Abgaben der Redaktionsschicht. Eine Fassung ändert sich nach dem Einreichen nie.
+	$db->exec( "CREATE TABLE IF NOT EXISTS {$t( 'abgaben' )} (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+		konto_id INT UNSIGNED NOT NULL,
+		auftrag VARCHAR(40) NOT NULL,
+		zustand VARCHAR(20) NOT NULL,
+		besprechen TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		erstellt DATETIME NOT NULL,
+		geaendert DATETIME NOT NULL,
+		UNIQUE KEY konto_auftrag (konto_id, auftrag),
+		FOREIGN KEY (konto_id) REFERENCES {$t( 'konten' )} (id) ON DELETE CASCADE
+	) $art" );
+	$db->exec( "CREATE TABLE IF NOT EXISTS {$t( 'fassungen' )} (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+		abgabe_id INT UNSIGNED NOT NULL,
+		nummer SMALLINT UNSIGNED NOT NULL,
+		titel VARCHAR(200) NOT NULL,
+		text TEXT NOT NULL,
+		belege TEXT NOT NULL,
+		urteile TEXT NOT NULL,
+		erstellt DATETIME NOT NULL,
+		UNIQUE KEY abgabe_nummer (abgabe_id, nummer),
+		FOREIGN KEY (abgabe_id) REFERENCES {$t( 'abgaben' )} (id) ON DELETE CASCADE
+	) $art" );
+	$db->exec( "CREATE TABLE IF NOT EXISTS {$t( 'kommentare' )} (
+		id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+		fassung_id INT UNSIGNED NOT NULL,
+		konto_id INT UNSIGNED NULL,
+		zitat VARCHAR(600) NOT NULL,
+		text VARCHAR(1000) NOT NULL,
+		erstellt DATETIME NOT NULL,
+		FOREIGN KEY (fassung_id) REFERENCES {$t( 'fassungen' )} (id) ON DELETE CASCADE,
+		FOREIGN KEY (konto_id) REFERENCES {$t( 'konten' )} (id) ON DELETE SET NULL
+	) $art" );
 	// konto_id 0 ist die Summe aller, deshalb ohne Verweis auf konten.
 	$db->exec( "CREATE TABLE IF NOT EXISTS {$t( 'ki_zaehler' )} (
 		tag DATE NOT NULL,
@@ -65,7 +99,7 @@ function academy_schema_anlegen(): void {
 	) $art" );
 
 	academy_optionen( true );
-	// Spätere Versionen: if ( academy_option( 'schema' ) < 2 ) { ALTER TABLE … }
+	// Geänderte Spalten: if ( academy_option( 'schema' ) < 3 ) { ALTER TABLE … }
 	academy_option_setzen( 'schema', ACADEMY_SCHEMA );
 }
 

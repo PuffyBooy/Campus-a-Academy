@@ -7,6 +7,7 @@ function pruefe(q) {
     /^(sie|du) (finden|glauben|sind|haben|findest|bist|hast)[^?]* (doch|sicher|bestimmt)/.test(s)
   )
     return ['suggestiv', 'Die Frage legt die Antwort nahe.'];
+  if (/(^|\s)(welche[mnsr]?) (tag|datum|monat|jahr|uhrzeit|summe|betrag)/.test(s) && n < 2) return ['genau', 'Genaue Frage, sie verlangt eine Tatsache.'];
   if (n > 1) return ['doppelt', 'Zwei Fragen auf einmal. Dein Gegenüber sucht sich die leichtere aus.'];
   if (
     /(^|[.,!?] ?|\s)(wie|was|warum|wieso|weshalb|woran|wodurch|womit|wovon|wovor|worüber|wofür|welche[rnsm]?|inwiefern|erzählen sie|erzähl|beschreiben sie|beschreib|schildern sie)\b/.test(
@@ -95,3 +96,26 @@ const SZENEN = {
     ['sie', 'Die Kündigung lag drei Tage auf dem Küchentisch. Meine Oma hat gesagt, spring noch ein einziges Mal.'],
   ],
 };
+
+// Redaktionsschicht: „62.000 Euro“, „62 000,00“ und „62 Tausend“ werden zu 62000. Der Server rechnet gleich (kern/abgabe.php).
+function betragVon(text) {
+  const m = String(text).match(/\d[\d.\s']*/);
+  if (!m) return 0;
+  const zahl = Number(m[0].replace(/\D/g, '').slice(0, 12));
+  return /tausend|tsd/i.test(text) ? zahl * 1000 : zahl;
+}
+// Sucht im Titel Angaben, die in keinem Beleg vorkommen. Kennt nur Zahlen, Monate und die Frage, ob etwas beschlossen ist.
+function titelOhneBeleg(titel, belege, beschluss) {
+  const t = titel.toLowerCase(),
+    b = belege.toLowerCase(),
+    glatt = (s) => s.replace(/(\d)[.\s\u00a0](?=\d{3})/g, '$1'),
+    ent = /beschl[uo]ss|beschließt|beschlie(ß|ss)en|entschied|entscheidung/;
+  const fehlt = (glatt(t).match(/\d+/g) || []).filter((z) => !/^20\d\d$/.test(z) && !(glatt(b).match(/\d+/g) || []).includes(z));
+  for (const m of 'jänner februar märz april mai juni juli august september oktober november dezember'.split(' '))
+    if (new RegExp(`(^|[^a-zäöüß])${m}($|[^a-zäöüß])`).test(t) && !b.includes(m)) fehlt.push(m[0].toUpperCase() + m.slice(1));
+  if (/parkpl/.test(t) && !/parkpl/.test(b)) fehlt.push('Parkplätze');
+  if (beschluss && ent.test(t) && !/beschl[uo]ss|entschieden/.test(b)) return 'Besprochen ist noch nicht beschlossen. In deinen Belegen steht kein Beschluss.';
+  if (beschluss && ent.test(t) && /oktober/.test(t) && !/(beschl[uo]ss|entschieden)[^.]*oktober|oktober[^.]*(beschl[uo]ss|entschieden)/.test(b))
+    return 'Im Oktober wurde nur gesprochen. Sieh nach, wann der Beschluss fiel.';
+  return fehlt.length ? `Dafür fehlt dir in diesem Gespräch und in deiner Akte der Beleg: ${fehlt.join(', ')}.` : '';
+}

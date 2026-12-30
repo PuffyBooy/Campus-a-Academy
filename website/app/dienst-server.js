@@ -89,6 +89,7 @@
     frage: (daten) => sende('interview/frage', daten),
     auswertung: (daten) => sende('interview/auswertung', daten),
     schreiben: (daten) => sende('schreiben/rueckmeldung', daten),
+    abgeben: (daten) => sende('abgabe', daten),
   };
 
   if (A.nutzer) {

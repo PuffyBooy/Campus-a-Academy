@@ -14,11 +14,12 @@ website/
   kern/stand.php ki.php trainer.php datenschutz.php                          (Server)
   kern/rahmen.php        academy_seite(): Kopf, Fuß, Formulargerüst          (App)
   kern/app.php           Startseite mit der Lern-App                         (App)
+  kern/abgabe.php        Redaktionsschicht: Abgaben, Versionen, Sitzung      (Redaktion)
   kern/mail.php          Versand über SMTP oder mail(), gestaltete Mails     (Verwaltung)
   kern/fremd/phpmailer/  unveränderte Bibliothek samt Lizenz                 (Verwaltung)
   kern/verwaltung.php    Übersicht, Menschen, Einstellungen, Rechtstexte     (Verwaltung)
   kern/installieren.php  Installation im Browser                             (Verwaltung)
-  daten/                 Rollen und Aufgaben, Geheimnisse bleiben am Server
+  daten/                 Rollen, Aufgaben und Auftrag, Geheimnisse bleiben am Server
   app/                   öffentlich: academy.js, academy.css, seiten.css, kurse.js, faelle.js, regeln.js, dienst-server.js, img/, schrift/
 demo/                    Demo ohne Server für GitHub Pages
 tests/                   Tests
@@ -59,6 +60,7 @@ Vor den Skripten steht `window.ACADEMY`:
 ```js
 { modus: 'server' | 'demo', basis: '…/app/', bilder: true|false, maxfragen: 8,
   rollen: [...nur id, name, amt, art, stufe, ini, lage, akte, ziel, start], aufgaben: [...],
+  auftrag: {...ohne kriterien}, abgabe: {zustand, fassungen}|null,
   stand: {...}|null, ki: true|false, api: '…/api/', token: '…', nutzer: { id: 1, name: '…' }|null, anmelden: 'Adresse'|null }
 ```
 
@@ -67,14 +69,25 @@ Vor den Skripten steht `window.ACADEMY`:
 | Funktion | POST (JSON) | Antwort |
 |---|---|---|
 | `speichern(stand)` | `/api/stand` `{stand}` | `{ok:true}` |
-| `frage({rolle, chat})` | `/api/interview/frage` | `{antwort, quelle:'ki'\|'text'}` |
+| `frage({rolle, chat, auftrag?})` | `/api/interview/frage` | `{antwort, quelle:'ki'\|'text'\|'fest'}` |
 | `auswertung({rolle, chat})` | `/api/interview/auswertung` | `{einfach, fazit, kriterien:[{name,punkte,warum}], beste:{frage,warum}\|null, schwach:{frage,besser,warum}\|null, geheim}` |
 | `schreiben({aufgabe, text, protokoll})` | `/api/schreiben/rueckmeldung` | `{lob, hinweise:[{stelle,hinweis}], frage}` |
+| `abgeben({auftrag, titel, text, belege})` | `/api/abgabe` | `{zustand, fassungen:[{nummer,titel,text,erstellt,kommentare:[{zitat,text}]}]}` |
 
 Fehlerantwort: `{fehler:{code:'limit', text:'…'}}` mit Status 429 (`limit`), 503 (`ki_aus`), 400 (`eingabe`), 401 (`anmeldung`).
 
-`chat` ist eine Liste aus `{v:'ich'|'sie', x:'Text', p:'offen'|'genau'|'geschlossen'|'doppelt'|'suggestiv'|'aussage'}`. `p` steht nur bei `ich`. Der erste Eintrag ist immer die Begrüßung der Rolle, bei `frage` ist der letzte Eintrag `ich`. `protokoll` ist eine Liste von Zeilen und zählt nur bei der Aufgabe `interview`.
+`chat` ist eine Liste aus `{v:'ich'|'sie', x:'Text', p:'offen'|'genau'|'geschlossen'|'doppelt'|'suggestiv'|'aussage'}`. `p` steht nur bei `ich`. Der erste Eintrag ist immer die Begrüßung der Rolle, bei `frage` ist der letzte Eintrag `ich`. `protokoll` ist eine Liste von Zeilen und zählt nur bei Aufgaben mit `akte: null`.
 
 Fällt die KI aus, ist sie nicht eingerichtet oder ist das Tageslimit erreicht, antworten `frage` und `auswertung` aus festen Texten (`quelle:'text'`, `einfach:true`). Ein Thema aus `off.nach` gilt als verbraucht, wenn seine Antwort schon im Chat steht. `schreiben` meldet `ki_aus` oder `limit`.
 
-`stand` hat die Form `{ok:{lektion:1}, txt:{}, sch:{id,x:{}}, fall:{u,ti,x}, tr:null|{id,st,plan,chat,aus,entwurf}}`. Die App schickt nur geänderte Teile. Der Server vereint `ok`, `txt` und `sch.x` je Schlüssel, `fall` und `tr` ersetzt er. Ohne Anmeldung (offene Seite) speichert die App im Browser. Die KI gibt es nur mit Anmeldung.
+`stand` hat die Form `{ok:{lektion:1}, txt:{}, sch:{id,x:{}}, fall:{u,ti,x,b,q}, tr:null|{id,st,plan,chat,aus,entwurf,versuche,ab,wahl,neu,titel,titelok}, schicht:null|{id,ort,tr,titel,b}}`. Die App schickt nur geänderte Teile. Der Server vereint `ok`, `txt` und `sch.x` je Schlüssel, `fall`, `tr` und `schicht` ersetzt er. Ohne Anmeldung (offene Seite) speichert die App im Browser. Die KI gibt es nur mit Anmeldung.
+
+## Redaktionsschicht
+
+`daten/auftrag.php` verbindet über seine `id` den Fall „Fakten prüfen“, die Interviewrolle und die Schreibaufgabe. Neue Texte trägst du dort, in `daten/rollen.php`, in `daten/aufgaben.php` und in `app/faelle.js` ein.
+
+- **Stand:** `schicht.ort` ist die letzte Station, `schicht.tr` ein eigenes Gespräch neben dem freien Üben, `schicht.b` die Angaben mit Fundstelle.
+- **Nachfragen:** `tr.versuche` hält beide Gespräche, `tr.ab` die Stelle, an der sie sich trennen. Nach der Wahl arbeitet die App nur mit `tr.chat` weiter. Themen in `off.nach` mit `true` an dritter Stelle bekommen in der Schicht immer die feste Antwort, auch mit KI. So sind beide Versuche vergleichbar.
+- **Titel:** `titelOhneBeleg()` in `app/regeln.js` erkennt nur Zahlen, Monate, Parkplätze und die Frage, ob etwas beschlossen ist.
+- **Abgabe:** Zustände `eingereicht`, `ueberarbeitung`, `freigegeben`. Eine Version ändert sich nie. Eine neue ist nur nach der Rückgabe möglich, Kommentare hängen an Version und Zitat und erscheinen für die Lernenden erst mit der Rückgabe.
+- **Redaktionssitzung:** Angaben mit Fundstelle zählt der Server, ein Urteil der Redaktion geht vor. `kriterien` in `auftrag.php` bleibt am Server. In der Demo gibt es keine Verwaltung, die Antwort der Redaktion ist dort ein fester Text.

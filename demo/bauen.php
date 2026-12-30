@@ -73,6 +73,8 @@ $academy     = array(
 	'maxfragen' => 8,
 	'rollen'    => array_map( static fn( $r ) => array_intersect_key( $r, $oeffentlich ), $rollen ),
 	'aufgaben'  => require WURZEL . 'website/daten/aufgaben.php',
+	'auftrag'   => array_diff_key( require WURZEL . 'website/daten/auftrag.php', array( 'kriterien' => 1 ) ),
+	'abgabe'    => null, // Kommt wie stand aus dienst-demo.js.
 	'stand'     => null, // dienst-demo.js setzt hier den Stand aus dem Browser ein.
 	'ki'        => false,
 	'api'       => '',

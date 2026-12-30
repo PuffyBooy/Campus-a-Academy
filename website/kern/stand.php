@@ -64,8 +64,9 @@ function academy_stand_leer(): array {
 		'ok'   => array(),
 		'txt'  => array(),
 		'sch'  => array( 'id' => 'meldung', 'x' => array() ),
-		'fall' => array( 'u' => '', 'ti' => '', 'x' => '' ),
-		'tr'   => null,
+		'fall' => array( 'u' => '', 'ti' => '', 'x' => '', 'b' => '', 'q' => '' ),
+		'tr'      => null,
+		'schicht' => null,
 	);
 }
 
@@ -151,6 +152,13 @@ function academy_stand_pruefen( $stand ): ?array {
 			$tr = academy_stand_frei( $tr );
 		}
 		$sauber['tr'] = $tr;
+	}
+	if ( array_key_exists( 'schicht', $stand ) ) {
+		$s = $stand['schicht'];
+		if ( null !== $s && ( ! is_array( $s ) || academy_auftrag()['id'] !== ( $s['id'] ?? null ) ) ) {
+			return null;
+		}
+		$sauber['schicht'] = null === $s ? null : academy_stand_frei( $s );
 	}
 	return $sauber;
 }

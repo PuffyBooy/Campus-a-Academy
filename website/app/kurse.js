@@ -514,6 +514,12 @@ const KURSE = [
     teile: ['f1', 'f2', 'f3', 'f4', 'f5'],
   },
   {
+    id: 'redigieren',
+    titel: 'Fünf Minuten am Redigiertisch',
+    text: 'Du verbesserst fünf Sätze, die mehr behaupten, als die Quelle hergibt.',
+    teile: ['r1', 'r2', 'r3', 'r4', 'r5'],
+  },
+  {
     id: 'thema',
     titel: 'Vom Thema zum Plan',
     text: 'Du findest ein Thema, prüfst es und weißt, wie dein Beitrag beginnt.',

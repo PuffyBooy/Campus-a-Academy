@@ -121,6 +121,15 @@ function academy_api_frage( array $anfrage ): array {
 		throw academy_falsch( 'Schreib zuerst eine Frage.' );
 	}
 
+	// Im Auftrag bekommen alle auf die entscheidenden Fragen dieselbe Antwort, auch mit KI. Nur so lassen sich zwei Versuche vergleichen.
+	$auftrag = academy_auftrag();
+	if ( ( $anfrage['auftrag'] ?? null ) === $auftrag['id'] && $rolle['id'] === $auftrag['rolle'] ) {
+		$fest = academy_thema_treffen( $rolle, $chat );
+		if ( null !== $fest && ! empty( $fest[2] ) ) {
+			return array( 'antwort' => $fest[1], 'quelle' => 'fest' );
+		}
+	}
+
 	$zeilen = array_map(
 		fn( $c ) => ( 'ich' === $c['v'] ? 'INTERVIEW: ' : mb_strtoupper( $rolle['name'] ) . ': ' ) . academy_zeile( $c['x'] ),
 		array_slice( $chat, 0, -1 )
@@ -150,16 +159,27 @@ function academy_themen_verbraucht( array $rolle, array $chat ): array {
 	return array_filter( $rolle['off']['nach'], fn( $n ) => in_array( $n[1], $gesagt, true ) );
 }
 
-function academy_antwort_ohne_ki( array $rolle, array $chat ): string {
+/** Das erste noch offene Thema, das zur letzten Frage passt. */
+function academy_thema_treffen( array $rolle, array $chat ): ?array {
 	$letzte = end( $chat );
-	if ( 'geschlossen' !== $letzte['p'] ) {
-		$weg = academy_themen_verbraucht( $rolle, $chat );
-		foreach ( $rolle['off']['nach'] as $i => list( $muster, $antwort ) ) {
-			if ( ! isset( $weg[ $i ] ) && preg_match( '~' . $muster . '~iu', $letzte['x'] ) ) {
-				return $antwort;
-			}
+	if ( 'geschlossen' === $letzte['p'] ) {
+		return null;
+	}
+	$weg = academy_themen_verbraucht( $rolle, $chat );
+	foreach ( $rolle['off']['nach'] as $i => $thema ) {
+		if ( ! isset( $weg[ $i ] ) && preg_match( '~' . $thema[0] . '~iu', $letzte['x'] ) ) {
+			return $thema;
 		}
 	}
+	return null;
+}
+
+function academy_antwort_ohne_ki( array $rolle, array $chat ): string {
+	$thema = academy_thema_treffen( $rolle, $chat );
+	if ( $thema ) {
+		return $thema[1];
+	}
+	$letzte = end( $chat );
 	$liste = in_array( $letzte['p'], array( 'geschlossen', 'suggestiv' ), true ) ? $rolle['off']['zu'] : $rolle['off']['offen'];
 	return $liste[ count( academy_fragen( $chat ) ) % count( $liste ) ];
 }
@@ -299,7 +319,8 @@ function academy_auswertung_ohne_ki( array $rolle, array $chat ): array {
 
 function academy_lehrtext( array $a ): string {
 	if ( null === $a['akte'] ) {
-		$akte = 'Die Akte ist das Protokoll eines Übungsinterviews. Es steht in der Nachricht vor dem Text.';
+		$akte = 'Die Akte ist das Protokoll eines Übungsinterviews. Es steht in der Nachricht vor dem Text.'
+			. ( empty( $a['notizen'] ) ? '' : "\nDazu kommen diese geprüften Notizen:\n" . implode( "\n", $a['notizen'] ) );
 	} else {
 		$akte = $a['akte'] ? "Fakten aus der Akte:\n" . implode( "\n", $a['akte'] ) : 'Es gibt keine Akte.';
 	}

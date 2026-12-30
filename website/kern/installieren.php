@@ -212,6 +212,9 @@ function academy_praefix_frei(): void {
 		'sitzungen'  => 'id, konto_id, erstellt, gesehen',
 		'schluessel' => 'id, konto_id, art, ablauf',
 		'staende'    => 'konto_id, stand, geaendert',
+		'abgaben'    => 'id, konto_id, auftrag, zustand, besprechen, erstellt, geaendert',
+		'fassungen'  => 'id, abgabe_id, nummer, titel, text, belege, urteile, erstellt',
+		'kommentare' => 'id, fassung_id, konto_id, zitat, text, erstellt',
 		'ki_zaehler' => 'tag, konto_id, anzahl',
 		'bremse'     => 'id, anzahl, ablauf',
 	) as $tabelle => $spalten ) {

@@ -21,7 +21,7 @@ rm -f "$ziel"
 
 fehlt=''
 for datei in .htaccess index.php app/academy.js app/academy.css app/seiten.css app/dienst-server.js \
-	kern/{start,db,schema,sitzung,zugang,stand,ki,trainer,datenschutz,rahmen,app,mail,verwaltung,installieren}.php \
+	kern/{start,db,schema,sitzung,zugang,stand,ki,trainer,abgabe,datenschutz,rahmen,app,mail,verwaltung,installieren}.php \
 	kern/fremd/phpmailer/{PHPMailer,SMTP,Exception}.php; do
 	[ -f "$wurzel/website/$datei" ] || fehlt="$fehlt $datei"
 done

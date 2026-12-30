@@ -121,7 +121,7 @@ Die Academy ist am Anfang gesperrt. Das änderst du unter **Einstellungen**.
 Öffne **Verwaltung > Menschen** und dort **Menschen einladen**. Trag Name und Mailadresse ein oder füge mehrere Zeilen in der Form `Vorname Nachname, name@beispiel.at` ein. Pro Durchgang gehen 50.
 
 - **Lernende** nutzen die Academy.
-- **Redaktion** sieht zusätzlich die Übersicht der Verwaltung, kann dort aber nichts ändern.
+- **Redaktion** sieht zusätzlich die Übersicht, kommentiert und genehmigt Meldungen unter **Verwaltung > Abgaben** und leitet die Redaktionssitzung.
 - **Leitung** darf alles. Diese Rolle vergibst du nur einzeln.
 
 Jede Person bekommt einen Link und setzt ihr Passwort selbst. Der Link gilt 7 Tage. Ein Link über „Passwort vergessen“ gilt eine Stunde.

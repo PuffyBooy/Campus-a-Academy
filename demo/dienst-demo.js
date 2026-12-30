@@ -1,6 +1,7 @@
 /* Dienst der Demo: erfüllt den Vertrag aus docs/ARCHITEKTUR.md ohne Server und ohne Netz. */
 (() => {
   const SCHLUESSEL = 'academy-demo';
+  const ABGABE = 'academy-demo-abgabe';
   const MAX_ZEICHEN = 600;
   const texte = window.ACADEMY_DEMO || {};
 
@@ -15,9 +16,9 @@
   const warte = (ms) => new Promise((fertig) => setTimeout(fertig, ms));
   const fehler = (code, text) => Object.assign(new Error(text), { code });
 
-  function geladen() {
+  function geladen(schluessel = SCHLUESSEL) {
     try {
-      const stand = JSON.parse(localStorage.getItem(SCHLUESSEL));
+      const stand = JSON.parse(localStorage.getItem(schluessel));
       return stand && typeof stand === 'object' && !Array.isArray(stand) ? stand : null;
     } catch {
       return null;
@@ -67,10 +68,30 @@
     };
   }
 
+  // Ersatz für die Redaktion: Beim nächsten Laden kommt zu Version 1 ein fester Kommentar, danach ist die Meldung freigegeben.
+  function redaktion() {
+    const a = geladen(ABGABE);
+    if (!Array.isArray(a?.fassungen) || !a.fassungen.length) return null;
+    if (a.zustand !== 'eingereicht') return a;
+    const f = a.fassungen.at(-1);
+    if (a.fassungen.length > 1) a.zustand = 'freigegeben';
+    else {
+      const saetze = f.text.match(/[^\n]*?[^\d\n][.!?]+[“"«]?(?=\s|$)|[^\n]+/g) || [f.text];
+      const umfrage = saetze.find((s) => /80 Prozent|80 %|Umfrage/i.test(s));
+      f.kommentare = [umfrage ? { zitat: umfrage.trim(), text: 'Wer hat tatsächlich abgestimmt?' } : { zitat: saetze[0].trim(), text: 'Woher weißt du das? Nenne die Quelle im Satz.' }];
+      a.zustand = 'ueberarbeitung';
+    }
+    merke(ABGABE, a);
+    return a;
+  }
+  // Gesperrter oder voller Speicher: Die Demo läuft weiter, nur ohne Merken.
+  function merke(schluessel, wert) {
+    try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch { /* siehe oben */ }
+  }
+
   window.AcademyDienst = {
     async speichern(stand) {
-      // Gesperrter oder voller Speicher: Die Demo läuft weiter, nur ohne Merken.
-      try { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); } catch { /* siehe oben */ }
+      merke(SCHLUESSEL, stand);
       return { ok: true };
     },
 
@@ -97,7 +118,21 @@
     async schreiben() {
       throw fehler('ki_aus', 'Die Rückmeldung mit KI gibt es in der Demo nicht.');
     },
+
+    async abgeben({ titel, text }) {
+      const a = window.ACADEMY.abgabe ?? { fassungen: [] };
+      const heute = new Date().toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' });
+      const neu = {
+        zustand: 'eingereicht',
+        fassungen: [...a.fassungen, { nummer: a.fassungen.length + 1, titel, text, erstellt: heute, kommentare: [] }],
+      };
+      merke(ABGABE, neu);
+      return neu;
+    },
   };
 
-  if (window.ACADEMY) window.ACADEMY.stand = geladen();
+  if (window.ACADEMY) {
+    window.ACADEMY.stand = geladen();
+    window.ACADEMY.abgabe = redaktion();
+  }
 })();

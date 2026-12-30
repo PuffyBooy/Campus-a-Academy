@@ -189,3 +189,163 @@ footer a {
     padding-inline: 7px;
   }
 }
+
+/* Redaktionsschicht, Nachfragen und Redigiertisch */
+.fassung {
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 16px 18px;
+}
+.wortlaut {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+mark sup {
+  font-weight: 700;
+  padding-left: 2px;
+  line-height: 0;
+}
+ins {
+  text-decoration: none;
+  background: #dfeee4;
+}
+.kommentare {
+  margin: 8px 0 12px;
+  padding-left: 22px;
+}
+.kommentare li + li {
+  margin-top: 10px;
+}
+.kommentare q {
+  color: var(--mut);
+  overflow-wrap: anywhere;
+}
+.gross {
+  font-size: clamp(26px, 4vw, 40px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.paar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.paar.eng {
+  gap: 0 18px;
+  margin-top: 14px;
+}
+.zwei.paar {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.verlauf {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.verlauf li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.verlauf b {
+  display: block;
+  font-size: 13px;
+  color: var(--p);
+}
+.nach {
+  border: 0;
+  background: none;
+  color: var(--p);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  min-height: 44px;
+  padding: 0;
+  cursor: pointer;
+  display: block;
+}
+.chat .nach {
+  align-self: flex-end;
+  margin-top: -14px;
+}
+.nochmal {
+  background: var(--t);
+}
+.nochmal > * + * {
+  margin-top: 8px;
+}
+.waehle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+.waehle input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--p);
+}
+.stationen {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+}
+.stationen li > * {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  color: #000;
+  text-decoration: none;
+}
+.stationen .hk {
+  font-size: 14px;
+}
+.stationen b,
+.stationen .klein {
+  display: block;
+}
+.stationen [aria-current] {
+  background: var(--bg);
+  box-shadow: -4px 0 0 var(--p);
+}
+.stationen [aria-current] > * {
+  padding-inline: 12px;
+}
+.quelle summary {
+  padding-top: 0;
+}
+@media (max-width: 900px) {
+  .paar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Beide Quellen stehen am Handy über dem Text und scrollen für sich. */
+  .schreibtisch aside {
+    display: contents;
+  }
+  .schreibtisch .quelle {
+    order: -1;
+    padding: 14px 18px;
+    max-height: 30vh;
+    overflow-y: auto;
+  }
+  .schreibtisch {
+    gap: 14px;
+  }
+}
+.feld :is(input, select, textarea) + label,
+.paar.eng + label {
+  margin-top: 14px;
+}
+.feld .paar.eng > div {
+  margin-bottom: 12px;
+}
+.feld > .b {
+  margin-top: 14px;
+}

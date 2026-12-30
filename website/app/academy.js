@@ -10,7 +10,9 @@
     ROLLEN = A.rollen,
     AUFGABEN = A.aufgaben,
     MAXFRAGEN = A.maxfragen;
-  const S = { ok: {}, txt: {}, tr: null, sch: { id: 'meldung', x: {} }, fall: { u: '', ti: '', x: '' }, ...(A.stand || {}) };
+  const S = { ok: {}, txt: {}, tr: null, sch: { id: 'meldung', x: {} }, schicht: null, ...(A.stand || {}) };
+  S.fall = { u: '', ti: '', x: '', b: '', q: '', ...S.fall };
+  const AUFTRAG = A.auftrag;
   const melde = (t) => {
     let b = $('#hinweis');
     if (!t) return b?.remove();
@@ -85,6 +87,8 @@
   };
   for (const f in FALLTEILE)
     EXTRA[f] = { h: '#fall-' + f, t: FALLTEILE[f][0], x: FALLTEILE[f][1], k: 'Fall', img: A.basis + 'img/fall.svg' };
+  for (const i in REDIGIEREN)
+    EXTRA[i] = { h: '#redigieren-' + i, t: REDIGIEREN[i].t, x: REDIGIEREN[i].f, k: 'Satz', img: A.basis + 'img/kurs-redigieren.svg' };
   const alle = KURSE.flatMap((k) => k.teile),
     fertig = (k) => k.teile.filter((t) => S.ok[t]).length;
   const bild = (i) =>
@@ -94,14 +98,17 @@
     titel = (t) => EXTRA[t]?.t ?? VIDEOS[t][0];
   const bar = (a, b) => `<div class="bar" role="img" aria-label="${a} von ${b} erledigt"><i style="width:${(a / b) * 100}%"></i></div>`;
   const naechste = () => alle.find((t) => !S.ok[t]);
+  const ZUSTAND = { eingereicht: 'Eingereicht', ueberarbeitung: 'Zur Überarbeitung', freigegeben: 'Freigegeben' };
 
   let tab = 'kurse';
   function start() {
     const n = naechste() ?? 3,
       k = kursVon(n),
-      d = alle.filter((t) => S.ok[t]).length;
-    M.innerHTML = `<div class="start"><article class="k"><a class="bild" href="${ziel(n)}" aria-label="${h(titel(n))} öffnen"><img src="${bild(n)}" alt="">${EXTRA[n] ? '' : PLAY}</a><div class="pad st"><div><p class="kick">${d ? 'Weiterlernen' : 'Beginne hier'} · ${h(k.titel)}</p><h1 tabindex="-1">${h(titel(n))}</h1></div><p>${h(EXTRA[n]?.x ?? VIDEOS[n][1])}</p><div class="reihe"><a class="b" href="${ziel(n)}">${EXTRA[n] ? 'Los geht es' : 'Lektion starten'}</a><span class="klein mut">${d} von ${alle.length} Lektionen erledigt</span></div>${bar(d, alle.length)}</div></article>
- <div><a class="tr" href="#trainer"><h2>Interview-Trainer</h2><div class="bl du">Wann ist die Entscheidung gefallen?</div><div class="bl">Wissen Sie, Oberwaldbach steht gut da. Wir haben heuer den Kindergarten renoviert.</div><span class="b">Interview üben</span></a><a class="k pad" href="#schreiben" style="display:block;color:#000;text-decoration:none;margin-top:20px;padding-block:20px"><h3 style="font-size:21px">Schreibtrainer</h3><p style="margin:4px 0 0">Schreib einen Text und sieh sofort, welcher Tipp von Ambra ihn besser macht.</p></a>
+      d = alle.filter((t) => S.ok[t]).length,
+      wartet = ['eingereicht', 'freigegeben'].includes(A.abgabe?.zustand),
+      vorn = !wartet && (S.schicht || !d);
+    M.innerHTML = `<div class="start">${vorn ? schichtKarte() : `<article class="k"><a class="bild" href="${ziel(n)}" aria-label="${h(titel(n))} öffnen"><img src="${bild(n)}" alt="">${EXTRA[n] ? '' : PLAY}</a><div class="pad st"><div><p class="kick">${d ? 'Weiterlernen' : 'Beginne hier'} · ${h(k.titel)}</p><h1 tabindex="-1">${h(titel(n))}</h1></div><p>${h(EXTRA[n]?.x ?? VIDEOS[n][1])}</p><div class="reihe"><a class="b" href="${ziel(n)}">${EXTRA[n] ? 'Los geht es' : 'Lektion starten'}</a><span class="klein mut">${d} von ${alle.length} Lektionen erledigt</span></div>${bar(d, alle.length)}</div></article>`}
+ <div>${vorn ? '' : `<a class="k pad" href="#schicht" style="display:block;color:#000;text-decoration:none;margin-bottom:20px;padding-block:20px"><h3 style="font-size:21px">Redaktionsschicht</h3><p style="margin:4px 0 0">${A.abgabe ? `Deine Meldung: ${ZUSTAND[A.abgabe.zustand]}` : h(AUFTRAG.titel)}</p></a>`}<a class="tr" href="#trainer"><h2>Interview-Trainer</h2><div class="bl du">Wann ist die Entscheidung gefallen?</div><div class="bl">Wissen Sie, Oberwaldbach steht gut da. Wir haben heuer den Kindergarten renoviert.</div><span class="b">Interview üben</span></a><a class="k pad" href="#schreiben" style="display:block;color:#000;text-decoration:none;margin-top:20px;padding-block:20px"><h3 style="font-size:21px">Schreibtrainer</h3><p style="margin:4px 0 0">Schreib einen Text und sieh sofort, welcher Tipp von Ambra ihn besser macht.</p></a>
  <div class="tabs" role="group" aria-label="Liste">${[
    ['kurse', 'Kurse'],
    ['tut', 'Tutorials'],
@@ -130,7 +137,7 @@
   }
 
   function kurse() {
-    M.innerHTML = `<div class="kopf"><h1 class="l" tabindex="-1">Löse einen Fall oder feile an deinem Text</h1><p>Im Kurs „Fakten prüfen“ deckst du einen falschen Beitrag auf. Sieben weitere Kurse begleiten dich mit den Videos von Ambra Schuster vom Thema bis zum Feinschliff.</p></div><div class="g">${KURSE.map((k) => `<a class="k" href="#kurs-${k.id}"><span class="bild"><img src="${bild(k.teile[0])}" alt=""></span><div class="pad"><h2>${h(k.titel)}</h2><p>${h(k.text)}</p><div class="fuss"><p class="klein mut" style="margin-bottom:6px">${fertig(k) === k.teile.length ? 'Abgeschlossen' : `${fertig(k)} von ${k.teile.length} Lektionen erledigt`}</p>${bar(fertig(k), k.teile.length)}</div></div></a>`).join('')}</div>`;
+    M.innerHTML = `<div class="kopf"><h1 class="l" tabindex="-1">Löse einen Fall oder feile an deinem Text</h1><p>Im Kurs „Fakten prüfen“ deckst du einen falschen Beitrag auf. Am Redigiertisch verbesserst du fünf Sätze. Sieben weitere Kurse begleiten dich mit den Videos von Ambra Schuster vom Thema bis zum Feinschliff.</p></div><div class="g">${KURSE.map((k) => `<a class="k" href="#kurs-${k.id}"><span class="bild"><img src="${bild(k.teile[0])}" alt=""></span><div class="pad"><h2>${h(k.titel)}</h2><p>${h(k.text)}</p><div class="fuss"><p class="klein mut" style="margin-bottom:6px">${fertig(k) === k.teile.length ? 'Abgeschlossen' : `${fertig(k)} von ${k.teile.length} Lektionen erledigt`}</p>${bar(fertig(k), k.teile.length)}</div></div></a>`).join('')}</div>`;
   }
 
   function kurs(id) {
@@ -250,6 +257,16 @@
   });
 
   /* Eigener Fall: Fakten prüfen */
+  const stellen = (l, w) =>
+    `<option value="">Bitte wählen</option>${l.map(([v, t]) => `<option value="${v}" ${v === w ? 'selected' : ''}>${h(t)}</option>`).join('')}`;
+  // Zeigt die Budgetzeile, nennt aber nicht den Fehler: Die Zahl vergleicht und verbessert die Person selbst.
+  function betragHinweis(betrag, quelle) {
+    const [name, zeile] = FALL.quellen.find((x) => x[2] === 'budget');
+    if (betrag.trim() && betragVon(betrag) !== 62000) return `Vergleiche deine Zahl mit dieser Zeile. ${name}: „${zeile}“. Stimmen alle Nullen?`;
+    if (quelle === 'kommentar') return 'Ein Cousin ist kein Beleg. Such eine Unterlage, in der die Kosten stehen.';
+    if (quelle && quelle !== 'budget') return 'In dieser Unterlage steht kein Betrag. Such die Zeile mit den Kosten.';
+    return '';
+  }
   const fotoBild = (k) =>
     `<div class="foto"><img src="${A.basis}img/fall.svg" alt="Gezeichnetes Foto: ein versperrtes Haus mit Schild, davor ein Baum, ein Plakat und ein Fahrrad">${k || ''}</div>`;
   const postKarte = (foto = true) =>
@@ -380,14 +397,18 @@
     if (id === 'f5') {
       const F = S.fall;
       A.innerHTML = `<h3 style="margin-top:18px">Dein Notizblock</h3><ul class="akte"><li>Das Haus hat bis 31. Dezember offen, sagt die Leiterin.</li><li>Es kostet laut Budget 62.000 Euro im Jahr.</li><li>Die Gemeinde schließt es mit Jahresende. Das bestätigt ihre Aussendung.</li><li>Das Foto zeigt Unterwaldbach und stammt vermutlich aus 2019.</li><li>An der Umfrage nahmen zehn Personen teil.</li></ul>${postKarte(false)}`;
-      U.innerHTML = `<h2>Wie lautet dein Urteil?</h2><div class="wahl">${['Stimmt', 'Großteils falsch', 'Frei erfunden'].map((x) => `<button data-u="${x}">${x}</button>`).join('')}</div><p class="klein" id="um" role="status" style="margin-top:8px;min-height:21px"></p><label for="ti" style="margin-top:14px">Titel</label><input type="text" id="ti"><label for="fx" style="margin-top:14px">Dein Faktencheck in drei bis fünf Sätzen</label><textarea id="fx" rows="7"></textarea><div id="ck"></div><button class="b" id="pr" style="margin-top:16px">Fertigstellen</button>`;
+      U.innerHTML = `<h2>Wie lautet dein Urteil?</h2><div class="wahl">${['Stimmt', 'Großteils falsch', 'Frei erfunden'].map((x) => `<button data-u="${x}">${x}</button>`).join('')}</div><p class="klein" id="um" role="status" style="margin-top:8px;min-height:21px"></p><div class="feld"><h3>Woher weißt du das?</h3><label for="be">Diesen Betrag veröffentlichst du</label><input type="text" id="be" maxlength="80" placeholder="Zahl und Euro"><label for="bq">Hier hast du ihn gefunden</label><select id="bq">${stellen(FALL.quellen.map((x) => [x[2], x[0]]), F.q)}</select><p class="klein" id="bh" role="status"></p></div><label for="ti" style="margin-top:14px">Titel</label><input type="text" id="ti"><label for="fx" style="margin-top:14px">Dein Faktencheck in drei bis fünf Sätzen</label><textarea id="fx" rows="7"></textarea><p class="klein mut" style="margin-top:12px">Diese Liste erkennt nur, ob die vier Themen in deinem Text vorkommen. Ob deine Angaben stimmen, prüfst du selbst.</p><div id="ck"></div><p class="klein" id="nu" role="status"></p><button class="b" id="pr" style="margin-top:16px">Fertigstellen</button>`;
       const ok = 'Großteils falsch',
         ck = () => {
           $('#ck').innerHTML = FALLPRUEF.map((c) => {
             const d = c[1].test(F.x);
             return `<div class="beleg"><span class="hk ${d ? 'x' : ''}">${d ? HAK : ''}<span class="vh">${d ? 'enthalten' : 'fehlt'}</span></span><span>${c[0]}</span></div>`;
           }).join('');
+          $('#nu').textContent = /620[.\s]?000/.test(F.ti + ' ' + F.x)
+            ? 'In deinem Text steht auch 620.000 Euro. Mach klar, dass diese Zahl aus dem Beitrag stammt und falsch ist.'
+            : '';
         },
+        be = () => ($('#bh').textContent = betragHinweis(F.b, F.q)),
         ur = () => {
           $$('[data-u]').forEach((b) => {
             b.className = b.dataset.u === F.u ? 'ja' : '';
@@ -401,11 +422,25 @@
                 ? 'Schau auf den Notizblock: Zeitpunkt, Kosten und Foto passen nicht.'
                 : 'Einen wahren Kern gibt es: Die Gemeinde schließt das Haus mit Jahresende.';
         };
+      $('#be').value = F.b;
+      $('#be').oninput = (e) => {
+        F.b = e.target.value;
+        save();
+        $('#bh').textContent = '';
+      };
+      $('#be').onchange = be;
+      $('#bq').onchange = (e) => {
+        F.q = e.target.value;
+        save();
+        be();
+      };
+      if (F.b && F.q) be();
       $('#ti').value = F.ti;
       $('#fx').value = F.x;
       $('#ti').oninput = (e) => {
         F.ti = e.target.value;
         save();
+        ck();
       };
       $('#fx').oninput = (e) => {
         F.x = e.target.value;
@@ -425,18 +460,28 @@
       $('#pr').onclick = () => {
         const fe = FALLPRUEF.filter((c) => !c[1].test(F.x)).map((c) => c[0]);
         if (F.u !== ok) return sag('Wähle zuerst das passende Urteil.');
+        if (!F.b.trim() || !F.q) return sag('Woher weißt du das? Trag den Betrag ein und wähl die Unterlage, in der er steht.');
+        if (betragHinweis(F.b, F.q)) {
+          be();
+          return sag(betragHinweis(F.b, F.q));
+        }
         if (!F.ti.trim()) return sag('Dein Faktencheck braucht noch einen Titel.');
         if (F.x.trim().split(/\s+/).length < 20) return sag('Schreib mindestens 20 Wörter.');
         if (fe.length) return sag('Das fehlt noch: ' + fe.join(', ') + '.');
         gut(
           'Dein erster Faktencheck ist fertig',
-          'Die Academy prüft hier nur, ob alle Belege vorkommen. Lies den Text vor dem Abschicken noch einmal selbst.',
+          'Betrag und Fundstelle passen zusammen. Alles andere prüft die Academy nicht. Lies den Text noch einmal selbst.',
         );
         $('#r').insertAdjacentHTML(
           'afterbegin',
           `<div class="post"><span class="stempel">${ok}</span><h2 style="margin-top:12px">${h(F.ti)}</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${h(F.x)}</p></div>`,
         );
-        $('#r .reihe').insertAdjacentHTML('beforeend', '<a class="b o" href="#schreiben" id="feil">Im Schreibtrainer feilen</a>');
+        $('#r .reihe').innerHTML = '<a class="b o" href="#schreiben" id="feil">Im Schreibtrainer feilen</a>';
+        $('#r .reihe').insertAdjacentHTML(
+          'beforebegin',
+          `<div class="tr" style="margin-top:18px"><h3>Die Kosten kennst du. Finde jetzt heraus, wann die Entscheidung fiel.</h3><a class="b" href="${h(A.anmelden || '#schicht-interview')}" id="weiter">Bürgermeisterin befragen</a></div>`,
+        );
+        $('#weiter').onclick = () => S.schicht || beginne();
         $('#feil').onclick = () => {
           const t = F.ti + '\n\n' + F.x,
             a = S.sch.x.eigen || '';
@@ -469,13 +514,18 @@
       u.voice = v.find((v) => /AT$/i.test(v.lang)) || v[0] || null;
       stimme.speak(u);
     };
-  const rolle = () => ROLLEN.find((r) => r.id === S.tr?.id);
+  // Die Redaktionsschicht führt ihr eigenes Gespräch. So bleibt das freie Üben daneben unberührt.
+  const inSchicht = () => location.hash.startsWith('#schicht') && !!S.schicht,
+    hier = () => (inSchicht() ? S.schicht : S),
+    leer = (id) => ({ id, st: 'vor', plan: ['', '', ''], chat: [], aus: null, entwurf: '' });
+  const rolle = () => ROLLEN.find((r) => r.id === hier().tr?.id);
 
   function trainer() {
-    const T = S.tr;
+    const T = hier().tr;
     if (!T) return wahlRolle();
     if (T.st === 'vor') return vorbereiten();
     if (T.st === 'gespraech') return gespraech();
+    if (T.st === 'vergleich') return vergleich();
     return auswertung();
   }
   const akte = (r) =>
@@ -489,7 +539,7 @@
     $$('[data-r]').forEach(
       (b) =>
         (b.onclick = () => {
-          S.tr = { id: b.dataset.r, st: 'vor', plan: ['', '', ''], chat: [], aus: null, entwurf: '' };
+          hier().tr = leer(b.dataset.r);
           save();
           zeig();
         }),
@@ -497,42 +547,56 @@
   }
   function vorbereiten() {
     const r = rolle();
-    M.innerHTML = `<div class="tg"><div class="k pad st"><p class="kick">Schritt 1 von 3 · Vorbereitung</p><h1 tabindex="-1">Was willst du von ${r.name} wissen?</h1><p>Schreib drei Fragen auf. Du siehst sie während des Gesprächs neben dir und kannst jederzeit davon abweichen.</p>${[0, 1, 2].map((i) => `<div><label for="p${i}">Frage ${i + 1}</label><textarea id="p${i}" rows="2"></textarea><p class="klein mut" id="h${i}" style="min-height:21px"></p></div>`).join('')}<div class="reihe"><button class="b" id="los">Gespräch beginnen</button><button class="b o" id="zur">Andere Person</button></div></div><aside class="k pad st">${akte(r)}<p>${r.lage}</p><h3>Das weißt du schon</h3><ul class="akte">${r.akte.map((a) => `<li>${a}</li>`).join('')}</ul><h3>Dein Ziel</h3><p>${r.ziel}</p></aside></div>`;
-    S.tr.plan.forEach((x, i) => {
+    M.innerHTML = `<div class="tg"><div class="k pad st"><p class="kick">Schritt 1 von 3 · Vorbereitung</p><h1 tabindex="-1">Was willst du von ${r.name} wissen?</h1><p>Schreib drei Fragen auf. Du siehst sie während des Gesprächs neben dir und kannst jederzeit davon abweichen.</p>${[0, 1, 2].map((i) => `<div><label for="p${i}">Frage ${i + 1}</label><textarea id="p${i}" rows="2"></textarea><p class="klein mut" id="h${i}" style="min-height:21px"></p></div>`).join('')}<div class="reihe"><button class="b" id="los">Gespräch beginnen</button>${inSchicht() ? '' : '<button class="b o" id="zur">Andere Person</button>'}</div></div><aside class="k pad st">${akte(r)}<p>${r.lage}</p><h3>Das weißt du schon</h3><ul class="akte">${r.akte.map((a) => `<li>${a}</li>`).join('')}</ul><h3>Dein Ziel</h3><p>${r.ziel}</p>${inSchicht() ? '<h3>Tipp</h3><p>Frag zuerst: „Wann ist die Entscheidung zur Schließung gefallen?“</p>' : ''}</aside></div>`;
+    hier().tr.plan.forEach((x, i) => {
       const t = $('#p' + i),
         z = () => ($('#h' + i).textContent = t.value.trim().length > 8 ? pruefe(t.value)[1] : '');
       t.value = x;
       z();
       t.oninput = () => {
-        S.tr.plan[i] = t.value;
+        hier().tr.plan[i] = t.value;
         save();
         z();
       };
     });
     $('#los').onclick = () => {
-      S.tr.st = 'gespraech';
-      if (!S.tr.chat.length) S.tr.chat = [{ v: 'sie', x: r.start }];
+      hier().tr.st = 'gespraech';
+      if (!hier().tr.chat.length) hier().tr.chat = [{ v: 'sie', x: r.start }];
       save();
       zeig();
     };
-    $('#zur').onclick = neu;
+    if ($('#zur')) $('#zur').onclick = neu;
   }
   function neu() {
     lauf++;
     still();
-    S.tr = null;
+    hier().tr = inSchicht() ? leer(AUFTRAG.rolle) : null;
     save();
     zeig();
   }
-  const nFragen = () => S.tr.chat.filter((c) => c.v === 'ich').length;
+  const nFragen = (c = hier().tr.chat) => c.filter((c) => c.v === 'ich').length;
+  // Zweiter Versuch: versuche[0] bleibt unverändert, chat beginnt mit derselben Vorgeschichte bis vor die Frage an der Stelle ab.
+  const zweiter = (T) => T.versuche?.length === 1;
+  const NACH = (i) => `<button class="nach" data-nach="${i}">Hier noch einmal nachfragen</button>`;
+  function nachfragen(i) {
+    const T = hier().tr;
+    lauf++;
+    still();
+    Object.assign(T, { versuche: [T.chat], ab: i, chat: T.chat.slice(0, i), st: 'gespraech', aus: null, entwurf: '', neu: '', wahl: 1 });
+    save();
+    zeig();
+  }
+  const nachKnopf = () => $$('[data-nach]').forEach((b) => (b.onclick = () => nachfragen(+b.dataset.nach)));
   function gespraech() {
     const r = rolle();
-    if (S.tr.chat.at(-1)?.v === 'ich') S.tr.entwurf = S.tr.chat.pop().x;
-    M.innerHTML = `<h1 class="vh" tabindex="-1">Gespräch mit ${r.name}</h1><div class="tg"><section class="k"><div class="pad reihe" style="padding-block:18px;border-bottom:1px solid var(--line);justify-content:space-between">${akte(r)}<span class="klein mut" id="zae"></span></div><div class="chat" id="ch" tabindex="0" role="log" aria-label="Gespräch"></div><div class="ein"><label for="fr">Deine Frage</label><textarea id="fr" rows="2"></textarea><div class="reihe" style="margin-top:10px"><button class="b" id="se">Fragen</button><button class="b o" id="vor" hidden aria-pressed="false">Antworten vorlesen</button><button class="b o" id="en">Beenden und auswerten</button></div><p class="klein mut" id="mo" role="status" style="margin-top:10px">${A.ki ? 'Eine KI spielt die Rolle. Schreib nichts Privates über dich oder andere.' : ''}</p></div></section><aside class="k pad st"><h2>Deine Fragen</h2>${S.tr.plan.some((p) => p.trim()) ? S.tr.plan.map((p, i) => (p.trim() ? `<button class="b o" data-p="${i}" style="text-transform:none;font-size:15px;text-align:left;justify-content:flex-start;width:100%;line-height:1.35">${h(p)}</button>` : '')).join('') : '<p class="mut">Du hast keine vorbereitet.</p>'}<h3>Akte</h3><ul class="akte">${r.akte.map((a) => `<li>${a}</li>`).join('')}</ul><p class="klein"><b>Ziel:</b> ${r.ziel}</p><button class="b o" id="ab">Abbrechen</button></aside></div>`;
+    const T0 = hier().tr;
+    if (T0.chat.at(-1)?.v === 'ich') T0.entwurf = T0.chat.pop().x;
+    const zwei = zweiter(T0);
+    M.innerHTML = `<h1 class="vh" tabindex="-1">Gespräch mit ${r.name}</h1><div class="tg"><section class="k"><div class="pad reihe" style="padding-block:18px;border-bottom:1px solid var(--line);justify-content:space-between">${akte(r)}<span class="klein mut" id="zae"></span></div>${zwei ? `<div class="pad st nochmal"><h2>Zweiter Versuch</h2><p>Bis hierher ist das Gespräch gleich. Vorher hast du gefragt:</p><p class="orig">${h(T0.versuche[0][T0.ab].x)}</p><p>Frag jetzt genauer. ${inSchicht() ? 'Probier es zum Beispiel mit: „An welchem Tag wurde der verbindliche Beschluss gefasst?“' : 'Nenn den Punkt, der offen geblieben ist.'}</p></div>` : ''}<div class="chat" id="ch" tabindex="0" role="log" aria-label="Gespräch"></div><div class="ein"><label for="fr">Deine Frage</label><textarea id="fr" rows="2"></textarea><div class="reihe" style="margin-top:10px"><button class="b" id="se">Fragen</button><button class="b o" id="vor" hidden aria-pressed="false">Antworten vorlesen</button><button class="b o" id="en">${zwei ? 'Antworten vergleichen' : 'Beenden und auswerten'}</button></div><p class="klein mut" id="mo" role="status" style="margin-top:10px">${A.ki ? 'Eine KI spielt die Rolle. Schreib nichts Privates über dich oder andere.' : ''}</p></div></section><aside class="k pad st"><h2>Deine Fragen</h2>${hier().tr.plan.some((p) => p.trim()) ? hier().tr.plan.map((p, i) => (p.trim() ? `<button class="b o" data-p="${i}" style="text-transform:none;font-size:15px;text-align:left;justify-content:flex-start;width:100%;line-height:1.35">${h(p)}</button>` : '')).join('') : '<p class="mut">Du hast keine vorbereitet.</p>'}<h3>Akte</h3><ul class="akte">${r.akte.map((a) => `<li>${a}</li>`).join('')}</ul><p class="klein"><b>Ziel:</b> ${r.ziel}</p><button class="b o" id="ab">${zwei ? 'Zurück zum ersten Gespräch' : inSchicht() ? 'Neu beginnen' : 'Abbrechen'}</button></aside></div>`;
     const t = $('#fr');
-    t.value = S.tr.entwurf || '';
+    t.value = hier().tr.entwurf || '';
     t.oninput = () => {
-      S.tr.entwurf = t.value;
+      hier().tr.entwurf = t.value;
       save();
     };
     t.onkeydown = (e) => {
@@ -542,18 +606,27 @@
       }
     };
     $('#se').onclick = frage;
-    $('#ab').onclick = neu;
+    $('#ab').onclick = !zwei
+      ? neu
+      : () => {
+          lauf++;
+          still();
+          Object.assign(T0, { chat: T0.versuche[0], versuche: null, entwurf: '' });
+          save();
+          zeig();
+        };
     $('#en').onclick = () => {
       lauf++;
       still();
-      S.tr.st = 'aus';
+      if (zwei) Object.assign(T0, { versuche: [T0.versuche[0], T0.chat], st: 'vergleich' });
+      else T0.st = 'aus';
       save();
       zeig();
     };
     $$('[data-p]').forEach(
       (b) =>
         (b.onclick = () => {
-          t.value = S.tr.plan[b.dataset.p];
+          t.value = hier().tr.plan[b.dataset.p];
           t.oninput();
           t.focus();
         }),
@@ -572,27 +645,30 @@
     const c = $('#ch');
     if (!c) return;
     c.innerHTML =
-      [...S.tr.chat, ...(neu ? [neu] : [])]
-        .map((x) =>
+      [...hier().tr.chat, ...(neu ? [neu] : [])]
+        .map((x, i) =>
           x.v === 'ich'
-            ? `<div class="m ich">${h(x.x)}</div><p class="pr" style="margin-bottom:0"><b>${h(x.p)}</b> ${h(ARTEN[x.p] || '')}</p>`
+            ? `<div class="m ich">${h(x.x)}</div><p class="pr" style="margin-bottom:0"><b>${h(x.p)}</b> ${h(ARTEN[x.p] || '')}</p>${tmp == null && !zweiter(hier().tr) ? NACH(i) : ''}`
             : `<div class="m">${h(x.x)}</div>`,
         )
         .join('') + (tmp != null ? `<div class="m" id="tmp">${h(tmp)}</div>` : '');
     c.scrollTop = c.scrollHeight;
-    const n = nFragen();
+    nachKnopf();
+    const n = nFragen(),
+      T = hier().tr;
     $('#zae').textContent = `${n} von ${MAXFRAGEN} Fragen`;
-    $('#en').disabled = n < 1;
+    $('#en').disabled = tmp != null || n < (zweiter(T) ? nFragen(T.versuche[0].slice(0, T.ab)) + 1 : 1);
     const zu = n >= MAXFRAGEN;
     $('#se').disabled = zu || tmp != null;
     $('#fr').disabled = zu;
-    if (zu && tmp == null) $('#mo').textContent = 'Die Zeit ist um. Lass dein Gespräch jetzt auswerten.';
+    if (zu && tmp == null) $('#mo').textContent = zweiter(T) ? 'Die Zeit ist um. Vergleiche jetzt beide Antworten.' : 'Die Zeit ist um. Lass dein Gespräch jetzt auswerten.';
   }
   async function frage() {
     const t = $('#fr'),
       q = t.value.trim(),
       r = rolle(),
-      T = S.tr;
+      H = hier(),
+      T = H.tr;
     if (!q || $('#se').disabled) return;
     const L = ++lauf,
       neu = { v: 'ich', x: q, p: pruefe(q)[0] };
@@ -602,12 +678,12 @@
     mal('…', neu);
     t.focus();
     try {
-      const a = await D.frage({ rolle: r.id, chat: [...T.chat, neu] });
-      if (L !== lauf || S.tr !== T) return;
+      const a = await D.frage({ rolle: r.id, chat: [...T.chat, neu], ...(H === S ? {} : { auftrag: AUFTRAG.id }) });
+      if (L !== lauf || H.tr !== T) return;
       T.chat.push(neu, { v: 'sie', x: a.antwort });
       if (T.entwurf === q) T.entwurf = '';
       save();
-      if (!$('#ch')) return;
+      if (!$('#ch') || hier() !== H) return;
       if ($('#fr').value.trim() === q) $('#fr').value = '';
       mal();
       if (a.quelle === 'text' && nFragen() < MAXFRAGEN)
@@ -616,7 +692,7 @@
           : 'Übungsmodus ohne KI: Die Antworten kommen aus einem festen Text.';
       if (laut) sprich(a.antwort);
     } catch (f) {
-      if (L !== lauf || S.tr !== T || !$('#ch')) return;
+      if (L !== lauf || hier() !== H || H.tr !== T || !$('#ch')) return;
       if (!$('#fr').value.trim()) $('#fr').value = T.entwurf = q;
       save();
       mal();
@@ -624,8 +700,10 @@
     }
   }
   async function auswertung() {
-    const T = S.tr,
-      r = rolle();
+    const H = hier(),
+      T = H.tr,
+      r = rolle(),
+      ort = location.hash;
     if (!T.aus) {
       const L = ++lauf;
       M.innerHTML =
@@ -634,18 +712,18 @@
       try {
         a = await D.auswertung({ rolle: r.id, chat: T.chat });
       } catch (f) {
-        if (L === lauf && S.tr === T && location.hash === '#trainer') {
+        if (L === lauf && H.tr === T && location.hash === ort) {
           M.innerHTML = `<div class="k pad st"><h1 tabindex="-1">Das hat nicht geklappt</h1><p>${h(f.message)}</p><div class="reihe"><button class="b" id="nochmal">Noch einmal auswerten</button><button class="b o" id="weg">Neues Gespräch</button></div></div>`;
           $('#nochmal').onclick = () => zeig();
           $('#weg').onclick = neu;
         }
         return;
       }
-      if (L !== lauf || S.tr !== T) return;
+      if (L !== lauf || H.tr !== T) return;
       T.aus = a;
       S.ok.t = 1;
       save();
-      if (location.hash !== '#trainer') return;
+      if (location.hash !== ort) return;
     }
     const a = T.aus;
     M.innerHTML = `<div class="tg"><section class="k pad"><p class="kick">Auswertung · ${r.name}</p><h1 tabindex="-1">So lief dein Gespräch</h1><p style="margin-top:12px;font-size:17px">${h(a.fazit)}</p>${a.kriterien
@@ -654,18 +732,24 @@
         return `<div class="pkt"><b>${h(k.name)}</b><div class="bar"><i style="width:${p * 20}%"></i></div><span>${p}/5</span></div><p class="klein mut">${h(k.warum)}</p>`;
       })
       .join('')}
- ${a.einfach ? '<p class="klein mut" style="margin-top:18px">Diese Auswertung zählt nur Fragen und Treffer. Mit KI bewertet der Trainer auch Nachhaken, Fakten und Respekt.</p>' : ''}<div class="reihe" style="margin-top:24px"><button class="b" id="noch">Noch einmal mit ${r.name.split(' ')[0]}</button><button class="b o" id="and">Andere Person</button><a class="b o" href="#schreiben" id="text">Text daraus schreiben</a><button class="b o" id="kop">Protokoll kopieren</button></div></section>
- <aside class="st">${a.beste?.frage ? `<div class="k pad"><h3>Deine beste Frage</h3><p class="orig">${h(a.beste.frage)}</p><p>${h(a.beste.warum)}</p></div>` : ''}${a.schwach?.frage ? `<div class="k pad"><h3>Das geht besser</h3><p class="orig">${h(a.schwach.frage)}</p><p>${h(a.schwach.warum)}</p>${a.schwach.besser ? `<p style="margin-top:10px"><b>Besser:</b> ${h(a.schwach.besser)}</p>` : ''}</div>` : ''}<details class="k" style="padding:12px 28px"><summary>Was ${r.name} zurückhielt</summary><p style="padding-bottom:14px">${h(a.geheim)}</p></details></aside></div>`;
-    $('#text').onclick = () => {
-      S.sch.id = 'interview';
-      save();
-    };
+ ${a.einfach ? '<p class="klein mut" style="margin-top:18px">Diese Auswertung zählt nur Fragen und Treffer. Mit KI bewertet der Trainer auch Nachhaken, Fakten und Respekt.</p>' : ''}${titelKarte(T)}<div class="reihe" style="margin-top:24px"><button class="b o" id="noch">Noch einmal mit ${r.name.split(' ')[0]}</button>${H === S ? '<button class="b o" id="and">Andere Person</button><a class="b o" href="#schreiben" id="text">Text daraus schreiben</a>' : ''}<button class="b o" id="kop">Protokoll kopieren</button></div></section>
+ <aside class="st"><div class="k pad"><h3>Dein Gespräch</h3><p>Du bist nicht zufrieden mit einer Antwort? Spring vor deine Frage zurück und stell sie anders.</p>${verlauf(T.chat, 0, r, true)}</div>${a.beste?.frage ? `<div class="k pad"><h3>Deine beste Frage</h3><p class="orig">${h(a.beste.frage)}</p><p>${h(a.beste.warum)}</p></div>` : ''}${a.schwach?.frage ? `<div class="k pad"><h3>Das geht besser</h3><p class="orig">${h(a.schwach.frage)}</p><p>${h(a.schwach.warum)}</p>${a.schwach.besser ? `<p style="margin-top:10px"><b>Besser:</b> ${h(a.schwach.besser)}</p>` : ''}</div>` : ''}<details class="k" style="padding:12px 28px"><summary>Was ${r.name} zurückhielt</summary><p style="padding-bottom:14px">${h(a.geheim)}</p></details></aside></div>`;
+    nachKnopf();
+    titelBinden(T, T.chat, () => {
+      if (H !== S) return (location.hash = '#schicht-schreiben');
+      $('#th').textContent = 'Dein Titel ist gespeichert. Jede Angabe, die der Trainer erkennt, hat einen Beleg.';
+    });
+    if ($('#text'))
+      $('#text').onclick = () => {
+        S.sch.id = 'interview';
+        save();
+      };
     $('#noch').onclick = () => {
-      S.tr = { ...S.tr, st: 'vor', chat: [], aus: null, entwurf: '' };
+      hier().tr = { ...leer(T.id), plan: T.plan };
       save();
       zeig();
     };
-    $('#and').onclick = neu;
+    if ($('#and')) $('#and').onclick = neu;
     $('#kop').onclick = async (e) => {
       const b = e.currentTarget;
       try {
@@ -675,6 +759,89 @@
         b.textContent = 'Kopieren nicht möglich';
       }
     };
+  }
+
+  /* Nachfragen: zwei Antworten vergleichen, Titel mit Belegen */
+  const verlauf = (chat, ab, r, nach) =>
+    `<ol class="verlauf">${chat
+      .map((c, i) =>
+        i < ab || (nach && !i) ? '' : `<li><b>${c.v === 'ich' ? 'Du' : r.name.split(' ').at(-1)}</b> ${h(c.x)}${nach && c.v === 'ich' ? NACH(i) : ''}</li>`,
+      )
+      .join('')}</ol>`;
+  const belege = (chat) => {
+    const r = rolle();
+    return [
+      ...chat.filter((c) => c.v === 'sie').map((c) => c.x),
+      ...r.akte,
+      r.lage,
+      ...(inSchicht() ? AUFGABEN.find((a) => a.id === AUFTRAG.aufgabe).notizen : []),
+    ].join('\n');
+  };
+  const titelKarte = (T, neu) =>
+    `<div class="feld" style="margin-top:24px"><h2>${neu ? 'Bleibt es bei deinem Titel?' : 'Wie lautet dein Titel?'}</h2><label for="tt">${neu ? 'Ändere oder bestätige ihn' : 'Verwende nur, was du belegen kannst'}</label><input type="text" id="tt" maxlength="200" value="${h(T.titel)}"><p class="klein" id="th" role="status"></p><button class="b" id="tb">${inSchicht() ? 'Titel bestätigen und schreiben' : 'Titel bestätigen'}</button></div>`;
+  function titelBinden(T, chat, weiter, anderes = () => null) {
+    $('#tt').oninput = (e) => {
+      T.titel = e.target.value;
+      T.titelok = false;
+      save();
+      $('#th').textContent = '';
+    };
+    $('#tb').onclick = () => {
+      const x = (T.titel || '').trim(),
+        c = typeof chat === 'function' ? chat() : chat,
+        bes = T.id === 'brandner',
+        f = titelOhneBeleg(x, belege(c), bes),
+        a = anderes();
+      if (x.split(/\s+/).length < 3) return ($('#th').textContent = 'Schreib einen Titel mit mindestens drei Wörtern.');
+      if (f)
+        return ($('#th').textContent =
+          f + (a && !titelOhneBeleg(x, belege(a), bes) ? ' Der Beleg kommt nur im anderen Gespräch vor. Wähl dieses Gespräch oder ändere den Titel.' : ''));
+      T.titelok = true;
+      save();
+      weiter();
+    };
+  }
+  function vergleich() {
+    const H = hier(),
+      T = H.tr,
+      r = rolle();
+    M.innerHTML = `<div class="kopf"><h1 class="l" tabindex="-1">Was hat die zweite Frage gebracht?</h1><p>Beide Gespräche sind bis zu dieser Stelle gleich. Ab hier hast du anders gefragt.</p></div>
+ <div class="paar">${T.versuche.map((c, i) => `<section class="k pad"><p class="kick">${i ? 'Zweiter Versuch' : 'Erster Versuch'}</p>${verlauf(c, T.ab, r)}<label class="waehle"><input type="radio" name="vw" value="${i}" ${T.wahl === i ? 'checked' : ''}> Mit diesem Gespräch weiterarbeiten</label></section>`).join('')}</div>
+ <section class="k pad" style="margin-top:24px"><label for="nw">Was weißt du jetzt, das vorher offen war?</label><textarea id="nw" rows="3"></textarea>${titelKarte(T, true)}<div class="reihe" style="margin-top:16px"><button class="b o" id="nv">Andere Nachfrage probieren</button></div></section>`;
+    $('#nw').value = T.neu || '';
+    $('#nw').oninput = (e) => {
+      T.neu = e.target.value;
+      save();
+    };
+    $$('[name=vw]').forEach(
+      (b) =>
+        (b.onchange = () => {
+          T.wahl = +b.value;
+          $('#th').textContent = '';
+          save();
+        }),
+    );
+    $('#nv').onclick = () => {
+      Object.assign(T, { versuche: [T.versuche[0]], chat: T.versuche[0].slice(0, T.ab), st: 'gespraech', entwurf: '' });
+      save();
+      zeig();
+    };
+    titelBinden(
+      T,
+      () => T.versuche[T.wahl],
+      () => {
+        if ((T.neu || '').trim().split(/\s+/).length < 3) {
+          $('#th').textContent = 'Beantworte zuerst die Frage über dem Titel: Was weißt du jetzt, das vorher offen war?';
+          return $('#nw').focus();
+        }
+        // Das andere Gespräch bleibt in versuche erhalten, gearbeitet wird nur mit dem gewählten.
+        Object.assign(T, { chat: T.versuche[T.wahl], st: 'aus', aus: null });
+        save();
+        if (H !== S) location.hash = '#schicht-schreiben';
+        else zeig();
+      },
+      () => T.versuche[1 - T.wahl],
+    );
   }
 
   /* So funktioniert ein Interview */
@@ -720,13 +887,34 @@
   /* Schreibtrainer */
   function schreiben() {
     const T = S.sch,
-      a = AUFGABEN.find((x) => x.id === T.id) || AUFGABEN[0],
-      r = S.tr && rolle(),
-      pro = r && S.tr.chat.some((c) => c.v === 'ich') ? S.tr.chat.map((c) => (c.v === 'ich' ? 'Frage: ' : r.name + ': ') + c.x) : [],
+      SI = inSchicht(),
+      frei = AUFGABEN.filter((x) => x.id !== AUFTRAG.aufgabe),
+      a = SI ? AUFGABEN.find((x) => x.id === AUFTRAG.aufgabe) : frei.find((x) => x.id === T.id) || frei[0],
+      tr = hier().tr,
+      r = tr && rolle(),
+      pro = r && tr.chat.some((c) => c.v === 'ich') ? tr.chat.map((c) => (c.v === 'ich' ? 'Frage: ' : r.name + ': ') + c.x) : [],
       akte = a.akte ?? pro;
-    M.innerHTML = `<div class="kopf"><h1 class="l" tabindex="-1">Schreibtrainer</h1><p>Schreib selbst. Der Trainer markiert Stellen, zu denen es einen Tipp von Ambra gibt, und zeigt dir das passende Video.</p></div><div class="tabs" role="group" aria-label="Aufgabe" style="margin:0 0 20px">${AUFGABEN.map((x) => `<button data-a="${x.id}" aria-pressed="${x === a}">${x.titel}</button>`).join('')}</div>
- <div class="tg"><section class="k pad"><h2>${a.titel}</h2><p style="margin:6px 0 16px">${a.text}</p><label for="sx">Dein Text</label><textarea id="sx" rows="9" maxlength="6000"></textarea><div class="reihe" style="margin-top:12px"><button class="b" id="sp">Text prüfen</button><button class="b o" id="sk" ${A.ki ? '' : 'hidden'}>Rückmeldung der KI</button><span class="klein mut" id="sw"></span></div><div id="sm" role="status" class="klein mut" style="margin-top:10px"></div><div id="se"></div></section>
- <aside class="st"><div class="k pad"><h3>${a.id === 'interview' ? 'Dein Protokoll' : 'Akte'}</h3>${akte.length ? (a.akte ? `<ul class="akte">${akte.map((x) => `<li>${h(x)}</li>`).join('')}</ul>` : akte.map((x) => `<p style="margin-top:10px">${h(x)}</p>`).join('')) : a.akte ? '<p>Hier zählen deine eigenen Recherchen.</p>' : '<p style="margin:6px 0 14px">Noch kein Interview geführt.</p><a class="b" href="#trainer">Zum Interview-Trainer</a>'}</div><div class="k pad"><h3 style="margin-bottom:6px">Hilft bei dieser Aufgabe</h3>${a.v.map((i) => `<a class="li" href="#lektion-${i}"><img src="${bild(i)}" alt=""><b>${h(VIDEOS[i][0])}</b></a>`).join('')}</div></aside></div>`;
+    const text = (oben, unten) =>
+      `<section class="k pad"><h2>${a.titel}</h2><p style="margin:6px 0 16px">${a.text}</p>${oben}<label for="sx">Dein Text</label><textarea id="sx" rows="${SI ? 12 : 9}" maxlength="6000"></textarea><div class="reihe" style="margin-top:12px"><button class="b ${SI ? 'o' : ''}" id="sp">Text prüfen</button><button class="b o" id="sk" ${A.ki ? '' : 'hidden'}>Rückmeldung der KI</button><span class="klein mut" id="sw"></span></div><div id="sm" role="status" class="klein mut" style="margin-top:10px"></div><div id="se"></div>${unten}</section>`;
+    const hilft = `<div class="k pad"><h3 style="margin-bottom:6px">Hilft bei dieser Aufgabe</h3>${a.v.map((i) => `<a class="li" href="#lektion-${i}"><img src="${bild(i)}" alt=""><b>${h(VIDEOS[i][0])}</b></a>`).join('')}</div>`;
+    if (SI) {
+      if (['eingereicht', 'freigegeben'].includes(A.abgabe?.zustand)) return abgabe();
+      const v = A.abgabe?.fassungen.at(-1);
+      M.innerHTML = `${zurSchicht('Meldung schreiben')}<div class="tg schreibtisch">${text(
+        `${v?.kommentare.length ? `<div class="rueck" style="margin:0 0 16px"><h3>Die Redaktion fragt nach</h3>${kommentare(v)}<a href="#schicht-abgabe">Versionen vergleichen</a></div>` : ''}<label for="st">Titel</label><input type="text" id="st" maxlength="200" style="margin-bottom:14px">`,
+        `<div id="sa"></div>`,
+      )}<aside class="st"><details class="k pad quelle" open><summary>Notizen aus dem Faktencheck</summary><ul class="akte">${a.notizen.map((x) => `<li>${h(x)}</li>`).join('')}</ul></details><details class="k pad quelle" open><summary>Protokoll: ${r.name}</summary>${pro.length ? pro.map((x) => `<p style="margin-top:10px">${h(x)}</p>`).join('') : '<p style="margin:6px 0 14px">Du hast noch kein Gespräch geführt.</p><a class="b" href="#schicht-interview">Zum Interview</a>'}</details>${hilft}</aside></div>`;
+      const st = $('#st');
+      st.value = S.schicht.titel || tr.titel || '';
+      st.oninput = () => {
+        S.schicht.titel = st.value;
+        save();
+      };
+      einreichen($('#sa'), () => ({ titel: st.value.trim(), text: $('#sx').value.trim() }), pro.length);
+    } else
+M.innerHTML = `<div class="kopf"><h1 class="l" tabindex="-1">Schreibtrainer</h1><p>Schreib selbst. Der Trainer markiert Stellen, zu denen es einen Tipp von Ambra gibt, und zeigt dir das passende Video.</p></div><div class="tabs" role="group" aria-label="Aufgabe" style="margin:0 0 20px">${frei.map((x) => `<button data-a="${x.id}" aria-pressed="${x === a}">${x.titel}</button>`).join('')}</div>
+ <div class="tg">${text('', '')}
+ <aside class="st"><div class="k pad"><h3>${a.id === 'interview' ? 'Dein Protokoll' : 'Akte'}</h3>${akte.length ? (a.akte ? `<ul class="akte">${akte.map((x) => `<li>${h(x)}</li>`).join('')}</ul>` : akte.map((x) => `<p style="margin-top:10px">${h(x)}</p>`).join('')) : a.akte ? '<p>Hier zählen deine eigenen Recherchen.</p>' : '<p style="margin:6px 0 14px">Noch kein Interview geführt.</p><a class="b" href="#trainer">Zum Interview-Trainer</a>'}</div>${hilft}</aside></div>`;
     const t = $('#sx'),
       zahl = () => {
         const n = t.value.trim() ? t.value.trim().split(/\s+/).length : 0;
@@ -793,7 +981,7 @@
       let e = null,
         c = '';
       try {
-        e = await D.schreiben({ aufgabe: a.id, text: t.value, protokoll: a.akte ? [] : akte });
+        e = await D.schreiben({ aufgabe: a.id, text: SI ? $('#st').value + '\n\n' + t.value : t.value, protokoll: a.akte ? [] : akte });
       } catch (x) {
         c = x.message;
       }
@@ -816,15 +1004,210 @@
     };
   }
 
+  /* Fünf Minuten am Redigiertisch */
+  function redigieren(id) {
+    const u = REDIGIEREN[id];
+    if (!u) return kurse();
+    const k = kursVon(id),
+      p = k.teile.indexOf(id),
+      nx = k.teile[p + 1];
+    M.innerHTML = `<p style="margin-bottom:16px"><a href="#kurs-${k.id}">${h(k.titel)}</a> <span class="mut">· Satz ${p + 1} von ${k.teile.length}</span></p><div class="zwei"><article class="k pad"><p class="kick">Ausgangssatz</p><h1 tabindex="-1" class="vh">${h(u.t)}</h1><p class="orig">${h(u.a)}</p><div class="post"><p class="klein mut">Quelle</p><h3>${h(u.q[0])}</h3><p>${h(u.q[1])}</p></div></article>
+ <section class="k pad"><h2>${h(u.t)}</h2><p style="margin:6px 0 14px">${h(u.f)}</p><label for="ta">Deine Fassung</label><textarea id="ta" rows="4" maxlength="1000"></textarea><button class="b" id="pr" style="margin-top:14px">Mit möglicher Lösung vergleichen</button><div id="r" aria-live="polite"></div></section></div>`;
+    const t = $('#ta'),
+      R = $('#r');
+    t.value = S.txt[id] || '';
+    t.oninput = () => {
+      S.txt[id] = t.value;
+      save();
+    };
+    const glatt = (x) => x.toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
+    $('#pr').onclick = () => {
+      const x = t.value.trim();
+      if (x.split(/\s+/).length < 4 || glatt(x) === glatt(u.a)) {
+        R.innerHTML = '<div class="rueck"><p>Schreib zuerst deine eigene Fassung. Danach siehst du eine mögliche Lösung.</p></div>';
+        return;
+      }
+      S.ok[id] = 1;
+      save();
+      R.innerHTML = `<div class="paar eng"><div><h3>Deine Fassung</h3><p class="orig">${h(x)}</p></div><div><h3>Eine mögliche Lösung</h3><p class="orig">${h(u.l)}</p></div></div><div class="rueck"><h3>Warum</h3><p>${h(u.w)}</p><p style="margin-top:8px">Deine Fassung darf anders klingen. Vergleiche, ob sie dasselbe leistet, und ändere sie, wenn du magst.</p></div><div class="reihe" style="margin-top:18px"><a class="b" href="${nx ? ziel(nx) : '#kurs-' + k.id}">${nx ? 'Nächster Satz' : 'Kurs abschließen'}</a></div>`;
+    };
+  }
+
+  /* Redaktionsschicht: Fakten prüfen, fragen, schreiben, überarbeiten. Der Auftrag steht in website/daten/auftrag.php. */
+  const zurSchicht = (wo) => `<p style="margin-bottom:16px"><a href="#schicht">Redaktionsschicht</a> <span class="mut">· ${wo}</span></p>`;
+  function beginne() {
+    S.schicht = { id: AUFTRAG.id, ort: '', tr: leer(AUFTRAG.rolle), titel: '', b: {} };
+    save();
+  }
+  function stationen() {
+    const f = KURSE[0].teile,
+      z = A.abgabe?.zustand,
+      T = S.schicht?.tr,
+      offen = f.find((t) => !S.ok[t]);
+    return [
+      ['Fakten prüfen', 'Trenne Behauptungen von Meinungen und finde die Kosten.', '#fall-' + (offen ?? 'f5'), !offen],
+      ['Bürgermeisterin befragen', 'Finde heraus, wann die Entscheidung fiel.', '#schicht-interview', !!T?.titelok && T.st === 'aus'],
+      ['Meldung schreiben', 'Titel und 80 bis 120 Wörter, mit Notizen und Protokoll daneben.', '#schicht-schreiben', !!z && z !== 'ueberarbeitung'],
+      ['Mit der Redaktion überarbeiten', z ? `Stand: ${ZUSTAND[z]}` : 'Du bekommst Kommentare und vergleichst deine Versionen.', '#schicht-abgabe', z === 'freigegeben'],
+    ];
+  }
+  const weiterOrt = () => {
+    const st = stationen(),
+      z = A.abgabe?.zustand;
+    if (z) return '#schicht-abgabe';
+    return S.schicht?.ort || (st.find((x) => !x[3]) || st[0])[2];
+  };
+  const schichtKnopf = () =>
+    A.anmelden
+      ? `<a class="b" href="${h(A.anmelden)}">Anmelden und beginnen</a>`
+      : `<a class="b" href="${weiterOrt()}" data-schicht>${S.schicht ? 'Weitermachen' : 'Schicht beginnen'}</a>`;
+  const schichtKarte = () =>
+    `<article class="k"><a class="bild" href="#schicht" aria-label="Redaktionsschicht öffnen"><img src="${A.basis}img/fall.svg" alt=""></a><div class="pad st"><div><p class="kick">Deine erste Redaktionsschicht</p><h1 tabindex="-1">${h(AUFTRAG.titel)}</h1></div><p>${h(AUFTRAG.text)}</p><div class="reihe">${schichtKnopf()}<a href="#schicht">Alle Stationen</a></div></div></article>`;
+  M.addEventListener('click', (e) => {
+    if (e.target.closest('[data-schicht]') && !S.schicht) beginne();
+  });
+  function schicht(r) {
+    const teil = r.slice(8);
+    if (teil && S.schicht && !A.anmelden) {
+      if (teil === 'interview') {
+        trainer();
+        return M.insertAdjacentHTML('afterbegin', zurSchicht('Interview'));
+      }
+      if (teil === 'schreiben') return schreiben();
+      if (teil === 'abgabe') return abgabe();
+    }
+    const n = weiterOrt(),
+      st = stationen();
+    M.innerHTML = `<div class="tg"><section class="k pad"><p class="kick">Redaktionsschicht</p><h1 tabindex="-1">${h(AUFTRAG.titel)}</h1><p style="margin:10px 0 18px;font-size:17px">${h(AUFTRAG.text)}</p>${schichtKnopf()}${A.anmelden ? '<p class="klein mut" style="margin-top:10px">Mit einem Konto bleibt dein Stand gespeichert und die Redaktion kann dir antworten.</p>' : ''}<ol class="stationen">${st
+      .map(([t, x, z, da], i) => {
+        const jetzt = z === n && !!S.schicht && !da,
+          innen = `<span class="hk ${da ? 'x' : ''}">${da ? HAK : i + 1}<span class="vh">${da ? ' erledigt' : ''}</span></span><span><b>${t}</b><span class="klein mut">${h(x)}</span></span>`;
+        return `<li ${jetzt ? 'aria-current="step"' : ''}>${S.schicht && !A.anmelden ? `<a href="${z}">${innen}</a>` : `<div>${innen}</div>`}</li>`;
+      })
+      .join('')}</ol></section><aside class="k pad st"><h2>So läuft es</h2><p>Du arbeitest wie in einer Redaktion: prüfen, fragen, schreiben, überarbeiten. Du kannst jederzeit aufhören und später an derselben Stelle weitermachen.</p><p class="klein mut">Ort, Personen und Unterlagen sind erfunden.</p></aside></div>`;
+  }
+
+  /* Abgabe an die Redaktion und Vergleich der Versionen */
+  function einreichen(ort, inhalt, gespraech) {
+    const B = (S.schicht.b = {
+      betrag: S.fall.b,
+      betrag_q: S.fall.q,
+      zeit: '',
+      zeit_q: '',
+      umfrage: '',
+      ...S.schicht.b,
+    });
+    const l = Object.entries(AUFTRAG.fundstellen).map(([k, v]) => [k, v[0]]);
+    ort.innerHTML = `<div class="feld" style="margin-top:28px"><h2>Woher weißt du das?</h2><p class="klein mut">Trag ein, was in deiner Meldung steht. Was nicht vorkommt, lässt du leer.</p>
+ <div class="paar eng"><div><label for="b1">Betrag</label><input type="text" id="b1" data-b="betrag" maxlength="80"></div><div><label for="b2">Fundstelle zum Betrag</label><select id="b2" data-b="betrag_q">${stellen(l, B.betrag_q)}</select></div>
+ <div><label for="b3">Wann fiel der Beschluss?</label><input type="text" id="b3" data-b="zeit" maxlength="80"></div><div><label for="b4">Fundstelle zum Zeitpunkt</label><select id="b4" data-b="zeit_q">${stellen(l, B.zeit_q)}</select></div></div>
+ <label for="b5">Wer hat bei der Umfrage mitgestimmt?</label><select id="b5" data-b="umfrage"><option value="">Kommt in meiner Meldung nicht vor</option>${Object.entries(AUFTRAG.umfrage).map(([k, v]) => `<option value="${k}" ${B.umfrage === k ? 'selected' : ''}>${h(v)}</option>`).join('')}</select>
+ <p class="klein" id="ah" role="alert"></p><button class="b" id="ab">${A.abgabe ? `Version ${A.abgabe.fassungen.length + 1} an die Redaktion schicken` : 'An die Redaktion schicken'}</button><p class="klein mut" style="margin-top:8px">Diese Version bleibt danach unverändert. Die Redaktion sieht deinen Namen, den Text und diese Angaben.</p></div>`;
+    $$('[data-b]', ort).forEach((x) => {
+      x.value = B[x.dataset.b];
+      x.oninput = () => {
+        B[x.dataset.b] = x.value;
+        save();
+      };
+    });
+    const sag = (t) => ($('#ah').textContent = t);
+    $('#ab').onclick = async (e) => {
+      const { titel, text } = inhalt(),
+        n = text ? text.split(/\s+/).length : 0,
+        b = e.currentTarget;
+      if (!gespraech) return sag('Führ zuerst das Interview mit der Bürgermeisterin.');
+      if (!titel) return sag('Deine Meldung braucht einen Titel.');
+      if (n < 80 || n > 120) return sag(`Deine Meldung hat ${n} Wörter. Die Redaktion braucht 80 bis 120.`);
+      if (B.betrag.trim() && betragHinweis(B.betrag, B.betrag_q)) return sag(betragHinweis(B.betrag, B.betrag_q));
+      if ((B.betrag.trim() && !B.betrag_q) || (B.zeit.trim() && !B.zeit_q)) return sag('Wähl zu jeder Angabe die Fundstelle.');
+      const v = A.abgabe?.fassungen.at(-1);
+      if (v && v.titel === titel && v.text === text) return sag('Diese Version hat die Redaktion schon. Ändere zuerst etwas.');
+      b.disabled = true;
+      sag('Deine Meldung wird verschickt.');
+      try {
+        A.abgabe = await D.abgeben({ auftrag: AUFTRAG.id, titel, text, belege: { ...B } });
+        location.hash = '#schicht-abgabe';
+      } catch (f) {
+        if (!b.isConnected) return;
+        b.disabled = false;
+        sag(f.message);
+      }
+    };
+  }
+  const ganz = (s) => s.replace(/\s+/g, ' ').trim(),
+    // Ein Punkt nach einer Zahl wie in „9. Dezember“ beendet keinen Satz.
+    saetze = (s) => s.match(/[^\n]*?[^\d\n][.!?]+[“"«]?(?=\s|$)|[^\n]+/g) || [];
+  // Markiert die Zitate der Kommentare mit ihrer Nummer und hebt Sätze hervor, die in der Version davor nicht vorkamen.
+  function markiert(text, liste, davor) {
+    const an = [];
+    liste.forEach((k, i) => {
+      const w = k.zitat.trim().split(/\s+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+        m = text.match(new RegExp(w.join('\\s+')));
+      if (k.zitat.trim() && m) an.push([m.index, m.index + m[0].length, i + 1]);
+    });
+    const neu = [];
+    if (davor != null) {
+      const alt = new Set(saetze(davor).map(ganz));
+      let p = 0;
+      for (const x of saetze(text)) {
+        const a = text.indexOf(x, p);
+        p = a + x.length;
+        if (ganz(x) && !alt.has(ganz(x))) neu.push([a + x.length - x.trimStart().length, p]);
+      }
+    }
+    const ecken = [...new Set([0, text.length, ...an.flatMap((x) => [x[0], x[1]]), ...neu.flat()])].sort((a, b) => a - b);
+    return ecken
+      .slice(0, -1)
+      .map((a, i) => {
+        const b = ecken[i + 1];
+        let o = h(text.slice(a, b));
+        if (an.some((x) => x[0] <= a && x[1] >= b)) o = `<mark>${o}${an.filter((x) => x[1] === b).map((x) => `<sup>${x[2]}</sup>`).join('')}</mark>`;
+        return neu.some((x) => x[0] <= a && x[1] >= b) ? `<ins>${o}</ins>` : o;
+      })
+      .join('');
+  }
+  const kommentare = (f) => `<ol class="kommentare">${f.kommentare.map((k) => `<li><q>${h(k.zitat)}</q><br>${h(k.text)}</li>`).join('')}</ol>`;
+  function abgabe() {
+    const a = A.abgabe;
+    if (!a) return (location.hash = '#schicht-schreiben');
+    const karte = (f, i) => {
+      const d = a.fassungen[i - 1];
+      return `<section class="k pad st"><p class="kick">Version ${f.nummer} · ${h(f.erstellt)}</p><div class="fassung st"><h2>${markiert(f.titel, f.kommentare, d?.titel)}</h2><p class="wortlaut">${markiert(f.text, f.kommentare, d?.text)}</p></div>${f.kommentare.length ? `<h3>Kommentare zu Version ${f.nummer}</h3>${kommentare(f)}` : ''}</section>`;
+    };
+    const k = a.fassungen.map(karte),
+      demo = A.modus === 'demo';
+    M.innerHTML = `${zurSchicht('Überarbeiten')}<div class="kopf"><h1 class="l" tabindex="-1">Deine Meldung</h1><p><span class="status ${a.zustand === 'freigegeben' ? 'gut' : a.zustand === 'ueberarbeitung' ? 'offen' : ''}">${ZUSTAND[a.zustand]}</span></p><p>${
+      {
+        eingereicht: 'Die Redaktion liest deine Meldung. Sobald sie geantwortet hat, siehst du hier ihre Kommentare.',
+        ueberarbeitung: 'Lies die Kommentare. Die Nummer zeigt dir, zu welcher Stelle eine Frage gehört.',
+        freigegeben: 'Deine Meldung ist fertig. Vergleiche, was sich seit der ersten Version verändert hat.',
+      }[a.zustand]
+    }</p>${demo ? '<p class="klein mut">In der Demo antwortet keine echte Redaktion. Der Kommentar ist ein fester Text.</p>' : ''}<div class="reihe">${a.zustand === 'eingereicht' ? '<button class="b" id="nach">Nach Rückmeldung sehen</button>' : a.zustand === 'ueberarbeitung' ? '<a class="b" href="#schicht-schreiben">Meldung überarbeiten</a>' : `<a class="b" href="#kurs-redigieren">Weiter am Redigiertisch</a>`}</div></div>
+ ${k.length > 1 ? '<p class="klein mut" style="margin-bottom:12px"><ins>So markiert</ins> sind neue oder geänderte Sätze.</p>' : ''}<div class="paar">${k.slice(-2).join('')}</div>${k.length > 2 ? `<details class="k pad" style="margin-top:24px"><summary>Ältere Versionen</summary><div class="paar">${k.slice(0, -2).join('')}</div></details>` : ''}`;
+    // Neue Kommentare kommen mit der Seite vom Server.
+    if ($('#nach'))
+      $('#nach').onclick = async () => {
+        await sichern(true);
+        location.reload();
+      };
+  }
+
   function zeig(fokus = true) {
     const r = location.hash.slice(1) || 'start';
     uhr++;
-    if (r !== 'trainer') still();
+    if (r !== 'trainer' && r !== 'schicht-interview') still();
+    // Die Schicht merkt sich, wo du zuletzt warst.
+    if (S.schicht && /^(fall-f|schicht-)/.test(r) && S.schicht.ort !== '#' + r) {
+      S.schicht.ort = '#' + r;
+      save();
+    }
     if (r.startsWith('kurs-')) kurs(r.slice(5));
     else if (r.startsWith('fall-')) fall(r.slice(5));
+    else if (r.startsWith('redigieren-')) redigieren(r.slice(11));
+    else if (r.startsWith('schicht')) schicht(r);
     else if (r.startsWith('lektion-')) lektion(+r.slice(8));
     else (({ start, kurse, trainer, interview: anleitung, schreiben })[r] || start)();
-    const o = r.startsWith('kurs') || r.startsWith('lekt') || r.startsWith('fall') ? 'kurse' : r === 'interview' ? 'trainer' : r;
+    const o = r.startsWith('kurs') || r.startsWith('lekt') || r.startsWith('fall') || r.startsWith('redigieren') ? 'kurse' : r.startsWith('schicht') ? 'start' : r === 'interview' ? 'trainer' : r;
     $$('header nav a').forEach((a) => (a.hash === '#' + o ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     if (fokus) {
       scrollTo(0, 0);

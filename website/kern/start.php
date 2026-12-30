@@ -483,7 +483,7 @@ function academy_kopfzeilen( string $pfad ): void {
 
 // ---------- Module ----------
 
-foreach ( array( 'db', 'schema', 'sitzung', 'zugang', 'stand', 'ki', 'trainer', 'datenschutz', 'rahmen', 'app', 'mail', 'verwaltung', 'installieren' ) as $academy_teil ) {
+foreach ( array( 'db', 'schema', 'sitzung', 'zugang', 'stand', 'ki', 'trainer', 'abgabe', 'datenschutz', 'rahmen', 'app', 'mail', 'verwaltung', 'installieren' ) as $academy_teil ) {
 	if ( is_file( __DIR__ . "/$academy_teil.php" ) ) {
 		require_once __DIR__ . "/$academy_teil.php";
 	} elseif ( ! getenv( 'ACADEMY_ENTWICKLUNG' ) && ! defined( 'ACADEMY_FEHLT' ) ) {

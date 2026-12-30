@@ -3,6 +3,26 @@
 defined( 'ACADEMY' ) || exit;
 
 return array(
+	// Die Schreibaufgabe der Redaktionsschicht aus auftrag.php. Neben dem Protokoll stehen die Notizen aus dem Faktencheck.
+	array(
+		'id' => 'schicht',
+		'titel' => 'Deine Meldung für die Redaktion',
+		'lang' => '80 bis 120 Wörter',
+		'text' => 'Schreib für junge Leser*innen, was mit dem Jugendzentrum wirklich passiert. Verwende deine Notizen und dein Gespräch.',
+		'akte' => null,
+		'notizen' => array(
+			'Das Haus hat bis 31. Dezember offen, sagt die Leiterin.',
+			'Es kostet laut Budget 62.000 Euro im Jahr.',
+			'Rund 80 Jugendliche kommen jede Woche, sagt die Leiterin.',
+			'Die Gemeinde schließt es mit Jahresende. Das bestätigt ihre Aussendung.',
+			'Das Foto im Beitrag zeigt Unterwaldbach und stammt vermutlich aus 2019.',
+			'An der Umfrage nahmen zehn Menschen teil. Acht stimmten für das Haus.',
+		),
+		'v' => array(
+			1,
+			8,
+		),
+	),
 	array(
 		'id' => 'meldung',
 		'titel' => 'Eine Meldung schreiben',

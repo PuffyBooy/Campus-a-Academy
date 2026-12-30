@@ -2,7 +2,7 @@
 /**
  * Rollen des Interview-Trainers. Alle Personen und Orte sind erfunden.
  * Nur am Server: wesen, geheim und off dürfen nie an den Browser gehen.
- * off.nach: [Muster ohne Begrenzer, Antwort], Groß- und Kleinschreibung egal.
+ * off.nach: [Muster ohne Begrenzer, Antwort, true = im Auftrag auch mit KI fest], Groß- und Kleinschreibung egal.
  */
 defined( 'ACADEMY' ) || exit;
 
@@ -22,13 +22,19 @@ return array(
 		),
 		'ziel' => 'Finde heraus, wann die Entscheidung wirklich gefallen ist und wohin das Geld geht.',
 		'wesen' => 'Freundlich, erfahren, redet gern über Erfolge der Gemeinde. Weicht bei heiklen Punkten in Floskeln aus und wechselt das Thema. Wird bei konkreten Zahlen und höflichem Nachhaken genauer.',
-		'geheim' => 'Die Entscheidung fiel schon im Oktober in einer nicht öffentlichen Sitzung. Das Geld fließt in 40 neue Parkplätze um 180.000 Euro.',
+		'geheim' => 'Über die Schließung wurde schon im Oktober in einer nicht öffentlichen Sitzung gesprochen. Den verbindlichen Beschluss fasste der Gemeinderat erst am 9. Dezember. Das Geld fließt in 40 neue Parkplätze um 180.000 Euro.',
 		'start' => 'Grüß Gott. Ich habe zwanzig Minuten, dann muss ich zum Musikverein. Was möchten Sie wissen?',
 		'off' => array(
 			'nach' => array(
 				array(
+					'(tag|datum|wann|wer).*(beschl[uo]|abgestimmt|verbindlich)|(beschl[uo]|abgestimmt|verbindlich).*(tag|datum|wann)|verbindlich',
+					'Den Beschluss hat der Gemeinderat am 9. Dezember gefasst. Im Oktober haben wir nur darüber gesprochen.',
+					true,
+				),
+				array(
 					'wann|oktober|sitzung|entschied|beschlo',
 					'Na gut. Besprochen haben wir das im Oktober, in einer Sitzung ohne Publikum. Das ist bei heiklen Themen üblich.',
+					true,
 				),
 				array(
 					'geld|budget|parkpl|wohin|180|kosten|62',

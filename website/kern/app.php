@@ -13,6 +13,8 @@ function academy_app_seite(): void {
 		'maxfragen' => ACADEMY_MAXFRAGEN,
 		'rollen'    => academy_rollen_oeffentlich(),
 		'aufgaben'  => academy_aufgaben(),
+		'auftrag'   => academy_auftrag_oeffentlich(),
+		'abgabe'    => $ich ? academy_abgabe_fuer( (int) $ich['id'] ) : null,
 		'stand'     => $ich ? academy_stand( $ich['id'] ) : null,
 		'ki'        => $ich && academy_ki_an(),
 		'api'       => academy_url( '/api/' ),

@@ -17,6 +17,7 @@ function academy_daten_export( int $konto_id ): array {
 	return array(
 		'konto'       => $konto,
 		'lernstand'   => academy_stand( $konto_id ),
+		'abgabe'      => academy_abgabe_fuer( $konto_id, true ),
 		'ki_aufrufe'  => $zaehler,
 		'anmeldungen' => array_map( fn( $s ) => array( 'seit' => date( 'c', (int) $s['erstellt'] ), 'zuletzt' => date( 'c', (int) $s['gesehen'] ) ), $q->fetchAll() ),
 	);
@@ -48,6 +49,9 @@ Wir speichern deinen Namen, deine Mailadresse, dein verschlüsselt abgelegtes Pa
 
 Lernstand
 Wir speichern, welche Lektionen du erledigt hast, deine Texte aus den Übungen und dein letztes Übungsinterview. So kannst du später weitermachen.
+
+Abgaben in der Redaktionsschicht
+Reichst du eine Meldung ein, sehen Redaktion und Leitung deinen Namen, jede eingereichte Fassung und deine Angaben zu den Quellen. In der Redaktionssitzung kann deine Überschrift samt Text ohne deinen Namen gezeigt werden.
 
 Künstliche Intelligenz
 Ist die KI eingeschaltet, gehen deine Fragen und das Gespräch aus dem Interview-Trainer an das Unternehmen Anthropic, Anbieter der KI Claude. Das gilt auch für Texte und Protokolle, für die du im Schreibtrainer eine Rückmeldung der KI anforderst. Dabei können Daten in den USA verarbeitet werden. Deinen Namen, deine Mailadresse und dein Konto senden wir nicht mit. Schreib deshalb keine privaten Angaben über dich oder andere in die Übungen. Wie lange Anthropic die Texte aufbewahrt, steht in den Bedingungen von Anthropic.

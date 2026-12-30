@@ -1,6 +1,6 @@
 # campus a academy
 
-Lernplattform für Journalismus: Kurse mit Videos und Übungen, ein eigener Fall zum Faktenprüfen, ein Interview-Trainer und ein Schreibtrainer. Dazu Konten, Einladungen per Mail und eine Verwaltung.
+Lernplattform für Journalismus: Kurse mit Videos und Übungen, ein eigener Fall zum Faktenprüfen, ein Interview-Trainer, ein Schreibtrainer und eine Redaktionsschicht mit Rückmeldung zu jeder Version. Dazu Konten, Einladungen per Mail und eine Verwaltung.
 
 Privater Entwurf, kein offizielles Angebot von campus a. Interviewrollen und Fälle sind erfunden.
 

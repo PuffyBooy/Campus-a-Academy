@@ -33,8 +33,9 @@ $stand = array(
 	'ok'   => array( '0' => 1, '1' => 1, 'f5' => 1 ),
 	'txt'  => array( '3' => $text ),
 	'sch'  => array( 'id' => 'eigen', 'x' => array( 'eigen' => $text ) ),
-	'fall' => array( 'u' => 'Stimmt', 'ti' => $text, 'x' => '' ),
+	'fall' => array( 'u' => 'Stimmt', 'ti' => $text, 'x' => '', 'b' => '62.000', 'q' => 'budget' ),
 	'tr'   => array( 'id' => 'wieser', 'st' => 'gespraech', 'plan' => array( $text, '', '' ), 'chat' => array( array( 'v' => 'ich', 'x' => $text, 'p' => 'offen' ) ), 'aus' => null, 'ki' => false ),
+	'schicht' => array( 'id' => 'oberwaldbach', 'ort' => '#schicht-interview', 'tr' => array( 'id' => 'brandner', 'versuche' => array( array( array( 'v' => 'ich', 'x' => $text ) ) ) ) ),
 );
 pruefe( 'Speichern', $anna->api( '/stand', array( 'stand' => $stand ) )['json'], array( 'ok' => true ) );
 pruefe( 'Texte kommen unverändert zurück', $gelesen( $aid ), $stand );
@@ -57,6 +58,7 @@ $falsch = array(
 	'ok mit Objekt'        => array( 'ok' => array( '1' => array( 1 ) ) ),
 	'ok mit Schlüssel <b>' => array( 'ok' => array( '<b>' => 1 ) ),
 	'txt mit Zahl'         => array( 'txt' => array( '1' => 5 ) ),
+	'Unbekannte Schicht'   => array( 'schicht' => array( 'id' => 'x' ) ),
 	'Unbekannte Aufgabe'   => array( 'sch' => array( 'id' => 'x', 'x' => array() ) ),
 	'Unbekannte Rolle'     => array( 'tr' => array( 'id' => 'x' ) ),
 	'fall mit Zusatz'      => array( 'fall' => array( 'u' => '', 'y' => '' ) ),
@@ -257,12 +259,12 @@ pruefe( 'KI testen nennt den Grund, gespeichert wird er ohne Meldung', array( $a
 $stell( 'gut' );
 $frage_web();
 $a = $anna->hole( '/konto/daten' );
-pruefe( 'Eigene Daten herunterladen', array( str_contains( $a['kopf'], 'attachment; filename=' ), array_keys( $a['json'] ), $a['json']['konto']['email'], $a['json']['ki_aufrufe'][0]['anzahl'], $a['json']['lernstand'] === $gelesen( $aid ), str_contains( $a['text'], '$2y$' ) ), array( true, array( 'konto', 'lernstand', 'ki_aufrufe', 'anmeldungen' ), 'anna@example.test', 1, true, false ) );
+pruefe( 'Eigene Daten herunterladen', array( str_contains( $a['kopf'], 'attachment; filename=' ), array_keys( $a['json'] ), $a['json']['konto']['email'], $a['json']['ki_aufrufe'][0]['anzahl'], $a['json']['lernstand'] === $gelesen( $aid ), str_contains( $a['text'], '$2y$' ) ), array( true, array( 'konto', 'lernstand', 'abgabe', 'ki_aufrufe', 'anmeldungen' ), 'anna@example.test', 1, true, false ) );
 $anna->formular( '/konto', array( 'was' => 'loeschen', 'pruefung' => 'falsch' ) );
 pruefe( 'Löschen braucht das Passwort', (bool) academy_konto( $aid ), true );
 $a    = $anna->formular( '/konto', array( 'was' => 'loeschen', 'pruefung' => PASSWORT ) );
-$rest = array_map( fn( $t ) => (int) academy_db()->query( 'SELECT COUNT(*) FROM ' . academy_t( $t ) . " WHERE konto_id = $aid" )->fetchColumn(), array( 'staende', 'sitzungen', 'schluessel', 'ki_zaehler' ) );
-pruefe( 'Konto löschen entfernt alles und meldet ab', array( $a['ziel'], academy_konto( $aid ), $rest, $anna->hole( '/' )['status'], $zaehler( 0 ) ), array( '/anmelden', null, array( 0, 0, 0, 0 ), 302, 1 ) );
+$rest = array_map( fn( $t ) => (int) academy_db()->query( 'SELECT COUNT(*) FROM ' . academy_t( $t ) . " WHERE konto_id = $aid" )->fetchColumn(), array( 'staende', 'sitzungen', 'schluessel', 'ki_zaehler', 'abgaben' ) );
+pruefe( 'Konto löschen entfernt alles und meldet ab', array( $a['ziel'], academy_konto( $aid ), $rest, $anna->hole( '/' )['status'], $zaehler( 0 ) ), array( '/anmelden', null, array( 0, 0, 0, 0, 0 ), 302, 1 ) );
 academy_db()->exec( 'INSERT INTO ' . academy_t( 'ki_zaehler' ) . " VALUES ('2020-01-01', $bid, 3)" );
 academy_option_setzen( 'aufgeraeumt', '' );
 $gast->hole( '/anmelden' );

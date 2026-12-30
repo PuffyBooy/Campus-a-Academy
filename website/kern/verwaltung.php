@@ -1,5 +1,5 @@
 <?php
-/** Verwaltung: Übersicht, Menschen, Einstellungen, Rechtstexte. Lernstände und Texte kommen hier nirgends vor. */
+/** Verwaltung: Übersicht, Menschen, Einstellungen, Rechtstexte. Lernstände kommen hier nirgends vor, eingereichte Meldungen zeigt abgabe.php. */
 
 defined( 'ACADEMY' ) || exit;
 
@@ -19,16 +19,18 @@ academy_route( 'POST', '/verwaltung/zugangsdaten', 'academy_zugangsdaten_absende
 academy_route( 'GET', '/verwaltung/rechtstexte', 'academy_rechtstexte_seite', 'leiten' );
 academy_route( 'POST', '/verwaltung/rechtstexte', 'academy_rechtstexte_absenden', 'leiten' );
 
-/** Seite mit den Reitern der Verwaltung. Die Redaktion sieht nur die Übersicht. */
-function academy_verwaltung_rahmen( string $titel, string $html, string $hier, int $status = 200 ): void {
-	$reiter = '';
+/** Seite mit den Reitern der Verwaltung. Die Redaktion sieht Übersicht, Abgaben und Redaktionssitzung. */
+function academy_verwaltung_rahmen( string $titel, string $html, string $hier, int $status = 200, array $skripte = array() ): void {
+	$punkte = array( '/verwaltung' => 'Übersicht', '/verwaltung/abgaben' => 'Abgaben', '/verwaltung/sitzung' => 'Redaktionssitzung' );
 	if ( academy_darf( 'leiten' ) ) {
-		foreach ( array( '/verwaltung' => 'Übersicht', '/verwaltung/menschen' => 'Menschen', '/verwaltung/einstellungen' => 'Einstellungen', '/verwaltung/rechtstexte' => 'Rechtstexte' ) as $pfad => $name ) {
-			$reiter .= '<a class="b' . ( $pfad === $hier ? '" aria-current="page' : ' o' ) . '" href="' . e( academy_url( $pfad ) ) . '">' . $name . '</a>';
-		}
-		$reiter = '<nav class="reihe" aria-label="Verwaltung">' . $reiter . '</nav>';
+		$punkte += array( '/verwaltung/menschen' => 'Menschen', '/verwaltung/einstellungen' => 'Einstellungen', '/verwaltung/rechtstexte' => 'Rechtstexte' );
 	}
-	academy_seite( $titel, '<div class="st"><h1>' . e( $titel ) . '</h1>' . $reiter . $html . '</div>', array( 'breit' => true, 'aktiv' => 'verwaltung', 'status' => $status ) );
+	$reiter = '';
+	foreach ( $punkte as $pfad => $name ) {
+		$reiter .= '<a class="b' . ( $pfad === $hier ? '" aria-current="page' : ' o' ) . '" href="' . e( academy_url( $pfad ) ) . '">' . $name . '</a>';
+	}
+	$reiter = '<nav class="reihe" aria-label="Verwaltung">' . $reiter . '</nav>';
+	academy_seite( $titel, '<div class="st"><h1>' . e( $titel ) . '</h1>' . $reiter . $html . '</div>', array( 'breit' => true, 'aktiv' => 'verwaltung', 'status' => $status, 'skripte' => $skripte ) );
 }
 
 function academy_datum( ?string $zeit ): string {
@@ -290,7 +292,7 @@ function academy_menschen_seite( array $daten = array() ): void {
 			'/verwaltung/menschen',
 			academy_zeile_feld( 'name', 'Name', 'text', 'maxlength="100" autocomplete="off"', $daten['name'] ?? '' )
 			. academy_zeile_feld( 'email', 'Mailadresse', 'email', 'maxlength="190" autocomplete="off"', $daten['email'] ?? '' )
-			. academy_auswahl( 'rolle', 'Rolle', academy_rollen_auswahl(), $daten['rolle'] ?? 'lernende', 'Lernende nutzen die Academy. Die Redaktion sieht zusätzlich die Übersicht der Verwaltung. Die Leitung darf alles. Die Rolle gilt für den ganzen Durchgang.' )
+			. academy_auswahl( 'rolle', 'Rolle', academy_rollen_auswahl(), $daten['rolle'] ?? 'lernende', 'Lernende nutzen die Academy. Die Redaktion liest und kommentiert zusätzlich die Abgaben. Die Leitung darf alles. Die Rolle gilt für den ganzen Durchgang.' )
 			. '<div class="feld"><label for="f-liste">Mehrere auf einmal</label><textarea id="f-liste" name="liste" rows="6" spellcheck="false" aria-describedby="h-liste" placeholder="Vorname Nachname, name@beispiel.at">' . e( $daten['rest'] ?? '' ) . '</textarea>'
 			. '<p class="hilfe" id="h-liste">Eine Person pro Zeile: Name, Komma, Mailadresse. Höchstens ' . ACADEMY_EINLADEN_MAX . ' Zeilen.</p></div>',
 			'Einladen'

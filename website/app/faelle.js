@@ -8,10 +8,10 @@ const FALL = {
     ['Unsere Politik interessiert sich nur für sich selbst.', 0, 'Das ist ein Urteil über Absichten. Prüfen lassen sich nur Taten.'],
   ],
   quellen: [
-    ['Kommentar unter dem Beitrag', '„Stimmt alles, mein Cousin wohnt dort.“'],
-    ['Budget der Gemeinde', 'Jugendzentrum, laufende Kosten im Jahr: 62.000 Euro'],
-    ['Telefonat mit der Leiterin', '„Wir haben bis 31. Dezember offen. Jede Woche kommen rund 80 Jugendliche.“'],
-    ['Aussendung der Gemeinde', '„Aus Spargründen schließt das Jugendzentrum mit Jahresende.“'],
+    ['Kommentar unter dem Beitrag', '„Stimmt alles, mein Cousin wohnt dort.“', 'kommentar'],
+    ['Budget der Gemeinde', 'Jugendzentrum, laufende Kosten im Jahr: 62.000 Euro', 'budget'],
+    ['Telefonat mit der Leiterin', '„Wir haben bis 31. Dezember offen. Jede Woche kommen rund 80 Jugendliche.“', 'leiterin'],
+    ['Aussendung der Gemeinde', '„Aus Spargründen schließt das Jugendzentrum mit Jahresende.“', 'aussendung'],
   ],
   fragen: [
     ['Ist das Haus heute schon zu?', 2, 'Die Leiterin weiß es aus erster Hand: Das Haus hat bis 31. Dezember offen.'],
@@ -42,3 +42,46 @@ const FALLPRUEF = [
   ['Woher du es weißt', /laut|budget|leiterin|aussendung|bestätigt|sagt/i],
   ['Was mit dem Foto oder der Umfrage nicht stimmt', /foto|bild|unterwaldbach|2019|umfrage|abstimmung/i],
 ];
+// Fünf Minuten am Redigiertisch: Ausgangssatz, Quelle, Auftrag, mögliche Lösung, Begründung. Alles erfunden.
+const REDIGIEREN = {
+  r1: {
+    t: 'Wer hat abgestimmt?',
+    a: '80 Prozent der Jugendlichen wollen das Haus behalten.',
+    q: ['Story-Umfrage von Oberwaldbach Aktuell', '„Soll das Jugendzentrum bleiben?“ 10 Stimmen: acht Ja, zwei Nein. Mitstimmen konnten alle, die die Story gesehen haben.'],
+    f: 'Formuliere den Satz so um, dass die Reichweite der Umfrage klar wird.',
+    l: 'In einer freiwilligen Story-Umfrage stimmten acht von zehn Teilnehmenden für den Erhalt.',
+    w: 'Zehn Stimmen sprechen nicht für alle Jugendlichen. Wer mitgestimmt hat und wie viele es waren, gehört in den Satz.',
+  },
+  r2: {
+    t: 'Tatsache oder Urteil?',
+    a: 'Die Gemeinde verschwendet 180.000 Euro für Parkplätze.',
+    q: ['Budget der Gemeinde', 'Neubau von 40 Parkplätzen, einmalig: 180.000 Euro'],
+    f: 'Schreib nur, was die Quelle belegt.',
+    l: 'Die Gemeinde baut 40 neue Parkplätze um 180.000 Euro.',
+    w: '„Verschwendet“ ist ein Urteil. Du kannst jemanden zitieren, der das so sieht. Im Nachrichtensatz steht nur die Tatsache.',
+  },
+  r3: {
+    t: 'Schon beschlossen?',
+    a: 'Der neue Radweg ist beschlossen.',
+    q: ['Protokoll des Verkehrsausschusses', '„Der Ausschuss empfiehlt den Radweg einstimmig. Der Gemeinderat stimmt am 14. Jänner ab.“'],
+    f: 'Mach klar, wie weit die Sache wirklich ist.',
+    l: 'Der Verkehrsausschuss empfiehlt den neuen Radweg. Der Gemeinderat stimmt am 14. Jänner darüber ab.',
+    w: 'Eine Empfehlung ist noch kein Beschluss. Nenne, wer schon zugestimmt hat und wer noch abstimmen muss.',
+  },
+  r4: {
+    t: 'Gleichzeitig oder deshalb?',
+    a: 'Dank des Handyverbots schreiben die Schüler*innen bessere Noten.',
+    q: ['Auskunft der Direktorin', '„Der Notenschnitt verbesserte sich seit Herbst von 2,6 auf 2,4. Im Herbst kamen das Handyverbot und die kostenlose Nachhilfe.“'],
+    f: 'Behaupte keine Ursache, die niemand belegt hat.',
+    l: 'Seit Herbst verbesserte sich der Notenschnitt von 2,6 auf 2,4. Damals führte die Schule das Handyverbot und kostenlose Nachhilfe ein.',
+    w: 'Beides passierte zur selben Zeit. Ob das Verbot, die Nachhilfe oder etwas anderes geholfen hat, zeigt die Quelle nicht.',
+  },
+  r5: {
+    t: 'Wie groß ist doppelt?',
+    a: 'Die Zahl der Radunfälle hat sich verdoppelt.',
+    q: ['Statistik der Polizei', 'Radunfälle in der Gemeinde: vergangenes Jahr zwei, heuer vier. Alle verliefen leicht.'],
+    f: 'Hilf deinen Leser*innen, die Entwicklung richtig einzuschätzen.',
+    l: 'Heuer zählte die Polizei vier leichte Radunfälle, im vergangenen Jahr waren es zwei.',
+    w: '„Verdoppelt“ stimmt, klingt aber nach vielen Unfällen. Bei kleinen Zahlen sagen die Zahlen selbst mehr als das Verhältnis.',
+  },
+};
