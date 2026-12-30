@@ -1,12 +1,31 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-spqyfAh4x1qJxDVeCmgDtTk+95r+loAV1YqC1NWdIt0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://api.anthropic.com https://*.microsoft.com wss://*.microsoft.com; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Interview mit Helga Brandner</title>
-<meta name="claude:search" content="Übungsinterview mit einer sprechenden 3D-Figur in ihrem Büro. Man stellt der erfundenen Bürgermeisterin Helga Brandner bis zu acht Fragen mit der eigenen Stimme, sie antwortet mit Stimme und Lippenbewegung. Daneben liegt ein Block mit Fakten und Notizen, am Ende gibt es eine Auswertung mit Mitschrift.">
+<meta name="claude:search" content="Übungsinterview mit einer sprechenden 3D-Figur in ihrem Büro. Man stellt der erfundenen Bürgermeisterin Helga Brandner bis zu acht Fragen mit der eigenen Stimme, sie antwortet mit Stimme und Lippenbewegung. Vorher gibt es eine Mappe mit Auftrag, Vorgeschichte und Fakten. Sie reagiert auf faire und unfaire Fragen, auch empört oder wütend. Am Ende gibt es eine Auswertung mit Mitschrift und auf Wunsch einen eigenen Artikel.">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#743E18">
 <link rel="stylesheet" href="seite.css">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/","talkinghead":"./lib/talkinghead/talkinghead.mjs","lipsync-de":"./lib/talkinghead/lipsync-de.mjs"}}</script>
 </head><body data-phase="vor" data-zustand="laedt">
-<main id="gespraech">
+<form id="vorbereitung" tabindex="-1" autocomplete="off">
+<header class="kopf"><p class="art">Dein Auftrag</p><h1 id="vortitel"></h1><p id="vorziel"></p></header>
+<div class="mappe">
+  <div>
+    <section><h2>Wofür du fragst</h2><dl id="auftrag"></dl></section>
+    <section><h2>Was bisher geschah</h2><dl id="zeit"></dl></section>
+    <section><h2>Was Betroffene sagen</h2><div id="stimmen"></div></section>
+  </div>
+  <div>
+    <section><h2>Was du belegen kannst</h2><ul id="vorakte"></ul></section>
+    <section><h2>Mit wem du sprichst</h2><p id="vorperson"></p></section>
+    <section><h2>Deine Fragen</h2><p>Schreib dir auf, was du wissen willst. Die Liste liegt im Gespräch neben dir. Gefragt wird mit deiner Stimme, höchstens achtmal.</p><ol id="meine"></ol><ul id="tipps"></ul></section>
+    <p class="klein">Der Ort, der Fall und alle Personen sind erfunden. Deine Stimme geht zur Erkennung an einen Onlinedienst, also sag nichts Privates.</p>
+  </div>
+</div>
+<footer class="los"><button type="button" id="los" disabled>Die Figur wird geladen</button>
+  <p id="vorlage" role="status"></p>
+  <p class="klein"><span id="womit"></span> <button type="button" id="technik" hidden>Schlüssel eintragen</button></p></footer>
+</form>
+<main id="gespraech" inert>
 <section class="buehne" aria-label="Gespräch mit Helga Brandner">
   <div id="figur" aria-hidden="true"></div>
   <div class="oben">
@@ -16,14 +35,7 @@
   <div class="unten">
     <p id="sie" class="text" hidden></p>
     <p id="ich" class="text" hidden></p>
-    <div id="start">
-      <h1>Dein Interview</h1>
-      <p>Lies deinen Block. Dann stellst du bis zu acht Fragen, mit deiner Stimme.</p>
-      <div class="reihe"><button id="los" disabled>Die Figur wird geladen</button><button type="button" id="blockvor" class="glas">Block lesen</button></div>
-      <p class="klein">Deine Stimme geht zur Erkennung an einen Onlinedienst. Sag nichts Privates.</p>
-      <p class="klein"><span id="womit"></span> <button type="button" id="technik" hidden>Schlüssel eintragen</button></p>
-    </div>
-    <div id="pult" hidden>
+    <div id="pult">
       <button type="button" id="ende" class="glas">Beenden</button>
       <button type="button" id="mikro" aria-describedby="lage"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><g class="mi" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></g><path class="ha" d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="mikrotext">Frage stellen</span></button>
       <button type="button" id="blockauf" class="glas" aria-controls="block" aria-expanded="false">Block</button>
@@ -35,10 +47,10 @@
 <aside id="block" aria-label="Dein Block">
   <button type="button" id="blockzu" class="leise">Schließen</button>
   <h2>Dein Ziel</h2><p id="ziel"></p>
-  <h2>Worum es geht</h2><p id="thema"></p>
-  <h2>Das weißt du schon</h2><ul id="akte"></ul>
+  <div id="fragenteil" hidden><h2>Deine Fragen</h2><ul id="fragen"></ul></div>
+  <h2>Was du belegen kannst</h2><ul id="akte"></ul>
   <label for="notiz">Deine Notizen</label>
-  <textarea id="notiz" spellcheck="false" placeholder="Schreib dir Fragen auf und was sie sagt."></textarea>
+  <textarea id="notiz" spellcheck="false" placeholder="Was hat sie gesagt? Wo hakst du nach?"></textarea>
   <p class="klein">Die Notizen siehst nur du. Sie verschwinden, wenn du die Seite schließt.</p>
 </aside>
 </main>
