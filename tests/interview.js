@@ -61,6 +61,7 @@ async function pruefe(name, optionen, was) {
   if (NUR && !name.includes(NUR)) return;
   const kontext = await browser.newContext({ viewport: optionen.fenster || { width: 1280, height: 760 } });
   const seite = await kontext.newPage(), fehler = [];
+  seite.setDefaultTimeout(90000); // Manche Rechner auf GitHub sind zeitweise um ein Vielfaches langsamer.
   try {
     seite.on('pageerror', (f) => fehler.push(f.message));
     seite.on('console', (m) => m.type() === 'error' && !(optionen.netzfehler && /Failed to load/.test(m.text())) && fehler.push(m.text()));
@@ -68,7 +69,7 @@ async function pruefe(name, optionen, was) {
     await seite.addInitScript(nachbau, { erkennung: true, mikro: true, ...optionen });
     if (optionen.schluessel) await optionen.schluessel(seite);
     await seite.goto(BASIS);
-    await seite.waitForFunction(() => document.getElementById('los').textContent === 'Interview beginnen', null, { timeout: 40000 });
+    await seite.waitForFunction(() => document.getElementById('los').textContent === 'Interview beginnen', null, { timeout: 90000 });
     await was(seite, async (n) => { if (BILDER) { await seite.waitForTimeout(900); await seite.screenshot({ path: path.join(BILDER, n + '.png') }); } });
     assert.equal(await seite.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'zu breit');
     assert.deepEqual(fehler, []);
@@ -82,8 +83,8 @@ async function pruefe(name, optionen, was) {
   }
   await kontext.close();
 }
-const lage = (seite, z) => seite.waitForFunction((x) => window.war.includes(x), z, { timeout: 40000 });
-const hoert = (seite) => seite.waitForFunction(() => document.body.dataset.zustand === 'hoert' && offen(), null, { timeout: 40000 });
+const lage = (seite, z) => seite.waitForFunction((x) => window.war.includes(x), z, { timeout: 90000 });
+const hoert = (seite) => seite.waitForFunction(() => document.body.dataset.zustand === 'hoert' && offen(), null, { timeout: 90000 });
 
 (async () => {
   execFileSync('php', [path.join(WURZEL, 'demo/bauen.php')]);
@@ -156,11 +157,14 @@ const hoert = (seite) => seite.waitForFunction(() => document.body.dataset.zusta
     }, async (s, bild) => {
       await s.waitForFunction(() => /Azure.*KI/.test(document.getElementById('womit').textContent));
       await s.click('#los');
-      for (let i = 1; i <= 8; i++) { await hoert(s); await s.evaluate(() => { sag('Wie kam es dazu?'); document.getElementById('mikro').click(); }); if (i < 8) await s.waitForFunction((n) => document.getElementById('zahl').textContent.startsWith(n + ' von'), i); }
+      for (let i = 1; i <= 8; i++) {
+        await hoert(s);
+        // Bei den ersten zwei Fragen muss wirklich neuer Ton ankommen, also auch nachdem sie gesprochen hat.
+        if (i < 3) { await s.evaluate(() => { window.bytes = 0; }); await s.waitForFunction(() => window.bytes > 8000 && document.body.dataset.offen === 'true'); }
+        await s.evaluate(() => { sag('Wie kam es dazu?'); document.getElementById('mikro').click(); }); if (i < 8) await s.waitForFunction((n) => document.getElementById('zahl').textContent.startsWith(n + ' von'), i); }
       await lage(s, 'schluss'); // Nach acht Fragen verabschiedet sie sich.
       assert.ok((await s.evaluate(() => gesagt)).some((t) => /Musikverein\.$/.test(t)));
       assert.deepEqual(await s.evaluate(() => format), [16000, 16, 1]);
-      assert.ok(await s.evaluate(() => bytes) > 8000, 'Azure hat keinen Ton bekommen');
       assert.ok((await s.evaluate(() => ssml)).some((x) => /rate="-5%"/.test(x)), 'Die Stimme ist nicht genervt');
       await s.click('#mikro');
       await s.waitForSelector('.noten');
