@@ -68,7 +68,8 @@ const oeffne = async (seite, hash) => {
     const dateien = fs.readdirSync(SITE, { recursive: true }).map(String);
     assert.deepEqual(dateien.filter((d) => /(^|\/)(privat|dienst-server\.js|config)|\.php$/.test(d)), []);
     for (const d of dateien.filter((x) => /\.(html|js|css|svg|txt)$/.test(x))) {
-      const text = fs.readFileSync(path.join(SITE, d), 'utf8');
+      // Die eine Adresse von Microsoft steckt in der Azure-Bibliothek des Interviews.
+      const text = fs.readFileSync(path.join(SITE, d), 'utf8').replace('diarizationrequest@microsoft.com', '');
       assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, d);
       assert.doesNotMatch(text, /fonts\.googleapis|fonts\.gstatic|googletagmanager/, d);
     }
