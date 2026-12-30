@@ -33,7 +33,7 @@ Fehlt noch ein Modul in `kern/`, hilft `ACADEMY_ENTWICKLUNG=1` davor.
 
 ## Im Browser
 
-`node tests/durchlauf.js` geht den ganzen Weg von der Installation über die Einladung bis zur Auswertung eines Interviews, `node tests/demo.js` prüft die Demo. Beide brauchen Playwright mit Chromium. Ein Ordner als Angabe hinter `durchlauf.js` legt dort Bilder aller Seiten in zwei Breiten ab.
+`node tests/durchlauf.js` geht den ganzen Weg von der Installation über die Einladung bis zur Auswertung eines Interviews, `node tests/demo.js` prüft die Demo und `node tests/interview.js` das Interview mit der 3D-Figur. Alle drei brauchen Playwright mit Chromium. Ein Ordner als Angabe hinter `durchlauf.js` legt dort Bilder aller Seiten in zwei Breiten ab.
 
 ## Hochladen
 

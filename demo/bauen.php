@@ -44,6 +44,16 @@ function app_kopieren(): void {
 	}
 }
 
+/** Kopiert das Interview mit der 3D-Figur nach interview/. Es ist eine eigene Seite und hängt nicht an der App. */
+function interview_kopieren(): void {
+	$von = __DIR__ . '/interview/';
+	foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $von, FilesystemIterator::SKIP_DOTS ) ) as $d ) {
+		if ( ! $d->isLink() && '.' !== $d->getFilename()[0] && 'md' !== $d->getExtension() ) {
+			kopieren( $d->getPathname(), 'interview/' . substr( $d->getPathname(), strlen( $von ) ) );
+		}
+	}
+}
+
 function e( string $text ): string {
 	return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
 }
@@ -61,6 +71,7 @@ function adresse( string $pfad ): string {
 is_dir( ZIEL ) || mkdir( ZIEL, 0755, true );
 leeren( ZIEL );
 app_kopieren();
+interview_kopieren();
 kopieren( __DIR__ . '/dienst-demo.js', 'dienst-demo.js' );
 kopieren( __DIR__ . '/demo.css', 'demo.css' );
 

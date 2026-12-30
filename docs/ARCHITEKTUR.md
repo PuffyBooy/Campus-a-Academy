@@ -22,6 +22,7 @@ website/
   daten/                 Rollen, Aufgaben und Auftrag, Geheimnisse bleiben am Server
   app/                   öffentlich: academy.js, academy.css, seiten.css, kurse.js, faelle.js, regeln.js, dienst-server.js, img/, schrift/
 demo/                    Demo ohne Server für GitHub Pages
+  interview/             Test: Interview mit sprechender 3D-Figur, eigene Seite unter /interview/
 tests/                   Tests
 bauen.sh                 baut dist/campus-a-academy.zip
 verteilen.sh             lädt die Academy per FTPS hoch, Workflow „Website aktualisieren“

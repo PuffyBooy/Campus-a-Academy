@@ -74,6 +74,9 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Demo bauen und testen
         run: node tests/demo.js
+      - name: Interview mit der 3D-Figur testen
+        if: ${{ !cancelled() }}
+        run: node tests/interview.js
 
   verteilen:
     runs-on: ubuntu-latest
